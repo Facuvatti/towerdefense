@@ -458,7 +458,11 @@ void mouseDragged() {
 }
 void mouseReleased() { if(estado==EDITOR) trazoActualEditor=null; }
 void keyPressed() {
-  if (key == ESC && estado == JUEGO) {key = 0; estado = MENU;}
+  // Durante la partida ESC no cambia de estado ni cierra la aplicacion: no hace nada.
+  if (key == ESC && (estado == JUEGO || estado == PAUSA || estado == TIENDA || estado == FIN)) {
+    key = 0;
+    return;
+  }
   boolean enter=(key==ENTER || key==RETURN); char k=Character.toLowerCase(key);
   if(estado==JUEGO && key==ESC){ key=0; estado=MENU;}
   if(estado==EDITOR) {
