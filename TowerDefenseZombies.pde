@@ -18,6 +18,8 @@ HashMap<Character, Boolean> teclas = new HashMap<Character, Boolean>();
 PGraphics fondo;
 int oleada = 0, monedas = 0, materiales = 0, puntaje = 0, cuentaAtras = 0, bannerT = 0, avisoT = 0, remapIdx = -1;
 float shake = 0;
+int gastoT = 0, gastoMonto = 0, dineroFlashT = 0;
+float gastoX = 0, gastoY = 0;
 String[] acciones = {"arriba", "abajo", "izquierda", "derecha", "torre", "tienda", "barrera"};
 BaseDatos baseDatos = new BaseDatos();
 String entradaJugador = "";
@@ -41,7 +43,8 @@ void setup() {
 
 void nuevaPartida() {
   zombies.clear(); balas.clear(); torres.clear(); drops.clear(); barreras.clear(); particulas.lista.clear();
-  trazoActual = null; modoBarrera = false; esperarSoltar = false; madera = 300; oleadaConJefe = false;
+  modoBarrera = false; esperarSoltar = false; madera = 300; oleadaConJefe = false;
+  gastoT = 0; dineroFlashT = 0;
   iniciarCampo();
   crearFondo();
   torre = new TorreCentral(width/2, CENTRO_Y);
@@ -94,8 +97,7 @@ void actualizarJuego() {
   for (int i = barreras.size()-1; i >= 0; i--) {
     Barrera b = barreras.get(i);
     if (b.murio()) {
-      for (int k = 0; k < b.puntos.size(); k += 2) astillas(b.puntos.get(k));
-      if (b == trazoActual) trazoActual = null;
+      for (PVector p : b.puntos) astillas(p);
       barreras.remove(i); campoSucio = true;
     }
   }
@@ -150,6 +152,7 @@ void dibujarJuego() {
   pushMatrix();
   translate(random(-shake, shake), random(-shake, shake)); shake *= 0.85;
   image(fondo, 0, 0);
+  if (estado == JUEGO && modoBarrera) dibujarGrillaBarrera();
   for (Drop d : drops) d.mostrar();
   for (Barrera b : barreras) b.mostrar();
   if (torre != null) torre.mostrar();
@@ -166,13 +169,22 @@ void dibujarJuego() {
 void previsualizarTorre() {
   String err = motivoTorreta(mouseX, mouseY);
   boolean ok = err == null;
-  noFill(); stroke(255, 80, 80, 40);   // zona donde no entra otra torreta
+  noFill(); stroke(255, 80, 80, 40);
   for (Torre t : torres) ellipse(t.pos.x, t.pos.y, 2 * DIST_TORRETAS, 2 * DIST_TORRETAS);
   stroke(ok ? color(120, 255, 140, 90) : color(255, 80, 80, 90));
   ellipse(mouseX, mouseY, 440, 440);
   noStroke(); fill(ok ? color(120, 255, 140, 120) : color(255, 80, 80, 120));
   rect(mouseX, mouseY, 28, 28);
-  if (!ok && !err.equals("Falta plata")) texto(err, mouseX, mouseY - 26, 12, color(255, 120, 100), CENTER);
+
+  // El precio y el saldo acompañan al cursor: queda claro que el click derecho compra.
+  float etiquetaX = constrain(mouseX, 105, width - 105);
+  float etiquetaY = constrain(mouseY + 42, 70, height - 138);
+  rectMode(CENTER); noStroke(); fill(0, 210);
+  rect(etiquetaX, etiquetaY, 202, 27, 6);
+  texto("TORRETA  $" + COSTO_TORRE + "   |   SALDO $" + monedas,
+        etiquetaX, etiquetaY, 12, ok ? color(170, 255, 180) : color(255, 150, 140), CENTER);
+  if (!ok && !err.equals("Falta plata"))
+    texto(err, mouseX, mouseY - 26, 12, color(255, 150, 130), CENTER);
 }
 
 void indicadorTorre() {   // aviso de la tecla para subir/bajar
@@ -188,7 +200,7 @@ void indicadorTorre() {   // aviso de la tecla para subir/bajar
 
 void dibujarHUD() {
   rectMode(CORNER); noStroke(); fill(0, 150); rect(0, 0, width, 46);
-  // Todos los indicadores ocupan un bloque centrado, sin depender de una resolucion fija.
+  // Indicadores agrupados y centrados.
   float[] anchos = {150, 150, 105, 115, 85, 95, 150};
   float separacion = 12, total = 0;
   for (float a : anchos) total += a;
@@ -202,32 +214,75 @@ void dibujarHUD() {
     texto("TORRE " + max(0, torre.vida), x + 70, 23, 12, color(255), CENTER);
   } else texto("TORRE CAIDA", x + 70, 23, 12, color(230, 70, 60), CENTER);
   x += anchos[1] + separacion;
-  texto("OLEADA " + oleada, x, 23, 18, color(255, 220, 80), LEFT);
+  texto("OLEADA " + oleada, x, 23, 16, color(255, 220, 80), LEFT);
   x += anchos[2] + separacion;
   boolean pocas = jugador.municion < 15;
   if (!(jugador.municion == 0 && (frameCount / 15) % 2 == 0))
-    texto("BALAS " + jugador.municion, x, 23, 18, pocas ? color(255, 90, 80) : color(220, 180, 70), LEFT);
+    texto("BALAS " + jugador.municion, x, 23, 15, pocas ? color(255, 110, 100) : color(245, 220, 150), LEFT);
   x += anchos[3] + separacion;
-  texto("$ " + monedas, x, 23, 18, color(110, 240, 130), LEFT);
+  texto("$ " + monedas, x, 23, 15,
+        dineroFlashT > 0 ? color(210, 255, 210) : color(170, 255, 185), LEFT);
   x += anchos[4] + separacion;
-  texto("MAT " + materiales, x, 23, 18, color(150, 200, 230), LEFT);
+  texto("MAT " + materiales, x, 23, 15, color(190, 220, 245), LEFT);
   x += anchos[5] + separacion;
-  texto("PUNTOS " + puntaje, x, 23, 18, color(255), LEFT);
-  texto("WASD mover  |  " + Character.toUpperCase(jugador.controles.get("torre")) + " subir/bajar torre  |  "
-        + (modoBarrera ? "Click izq. arrastrar: dibujar barrera" : "Click izq. disparar  |  Click der. torreta ($" + COSTO_TORRE + ")") + "  |  P pausa",
-        width/2, height - 16, 12, color(210, 210, 210, 200), CENTER);
-  String b = str(Character.toUpperCase(jugador.controles.get("barrera")));
-  texto("ARMA: " + jugador.arma.nombre + (jugador.armas.size() > 1 ? "  [1-" + jugador.armas.size() + "]" : "")
-        + "     MADERA " + round(madera) + (modoBarrera ? "  [CONSTRUYENDO - " + b + " para salir]" : "  [" + b + " barreras]"),
-        width/2, height - 40, 13, modoBarrera ? color(255, 220, 80) : color(230), CENTER);
+  texto("PUNTOS " + puntaje, x, 23, 15, color(245), LEFT);
+
   if (avisoT > 0) texto("LA TORRE CAYO", width/2, height*0.42, 40, color(230, 70, 60, min(255, avisoT*4)), CENTER);
   if (bannerT > 0) {
     texto("OLEADA " + oleada, width/2, height*0.3, 56, color(255, 220, 80, min(255, bannerT*4)), CENTER);
     if (oleadaConJefe) texto("JEFE A LA VISTA", width/2, height*0.3 + 50, 24, color(230, 70, 90, min(255, bannerT*4)), CENTER);
+  } else if (estado == JUEGO && zombies.isEmpty() && oleada > 0) {
+    texto("Siguiente oleada en " + ceil(cuentaAtras/60.0) + "  (+$" + 20*oleada + "  +20 balas)",
+          width/2, height*0.3, 22, color(255), CENTER);
   }
-  else if (estado == JUEGO && zombies.isEmpty() && oleada > 0)
-    texto("Siguiente oleada en " + ceil(cuentaAtras/60.0) + "  (+$" + 20*oleada + "  +20 balas)", width/2, height*0.3, 22, color(255), CENTER);
+
+  if (estado == JUEGO || estado == PAUSA) dibujarPanelControles();
+
+  // Importe gastado que asciende y se desvanece sobre el punto de compra.
+  if (gastoT > 0) {
+    float avance = 1 - gastoT / 48.0;
+    int alfa = round(255 * gastoT / 48.0);
+    texto("-$" + gastoMonto, gastoX, gastoY - 18 - avance * 28, 14,
+          color(255, 238, 150, alfa), CENTER);
+    gastoT--;
+  }
+  if (dineroFlashT > 0) dineroFlashT--;
   rectMode(CENTER);
+}
+
+void dibujarPanelControles() {
+  float alto = 96;
+  float ancho = min(width - 24, 1240);
+  float centroY = height - alto/2 - 8;
+  float tam = constrain(width / 92.0, 12, 16);
+  rectMode(CENTER);
+  stroke(120, 150, 115, 180); strokeWeight(1);
+  fill(5, 14, 10, 218);
+  rect(width/2, centroY, ancho, alto, 12);
+  noStroke();
+  texto("CONTROLES", width/2, centroY - 35, round(tam + 1), color(180, 235, 165), CENTER);
+
+  String linea1 = "WASD: mover   |   "
+    + Character.toUpperCase(jugador.controles.get("torre")) + ": subir / bajar de la torre   |   "
+    + Character.toUpperCase(jugador.controles.get("tienda")) + ": tienda   |   P: pausa";
+  texto(linea1, width/2, centroY - 10, round(tam), color(245), CENTER);
+
+  String linea2 = modoBarrera
+    ? "CLICK IZQ.: colocar bloque de 8x8   |   COSTO: 8 de madera por bloque   |   B: salir del modo barrera"
+    : "CLICK IZQ.: disparar   |   CLICK DER.: construir torreta ($" + COSTO_TORRE + ")   |   B: modo barrera";
+  texto(linea2, width/2, centroY + 14, round(tam), color(255, 225, 165), CENTER);
+
+  String estadoArma = "ARMA: " + jugador.arma.nombre
+    + (jugador.armas.size() > 1 ? "  [1-" + jugador.armas.size() + "]" : "")
+    + "     MADERA: " + round(madera);
+  if (modoBarrera) estadoArma += "     GRILLA " + CELDA + "x" + CELDA;
+  texto(estadoArma, width/2, centroY + 37, max(11, round(tam - 1)), color(205, 215, 205), CENTER);
+}
+
+void registrarGasto(int monto, float x, float y) {
+  if (monto <= 0) return;
+  gastoMonto = monto; gastoX = x; gastoY = y;
+  gastoT = 48; dineroFlashT = 28;
 }
 void dibujarMenu() {
   rectMode(CORNER); image(fondo,0,0); noStroke(); fill(0,175); rect(0,0,width,height);
@@ -337,6 +392,7 @@ void mousePressed() {
   if(estado==TIENDA) { if(mouseButton==LEFT) { tienda.click(); baseDatos.guardarPartida(false); } return; }
   if(estado==JUEGO && !modoBarrera && mouseButton==RIGHT && motivoTorreta(mouseX,mouseY)==null) {
     monedas-=COSTO_TORRE; torres.add(new Torre(mouseX,mouseY));
+    registrarGasto(COSTO_TORRE, mouseX, mouseY);
   }
 }
 void mouseDragged() {
@@ -408,7 +464,7 @@ void keyPressed() {
     jugador.equipar(k-'1');
     if(estado==TIENDA) baseDatos.guardarPartida(false);
   }
-  if(estado==JUEGO && k==jugador.controles.get("barrera") && nueva) { modoBarrera=!modoBarrera; terminarTrazo(); esperarSoltar=mousePressed; }
+  if(estado==JUEGO && k==jugador.controles.get("barrera") && nueva) { modoBarrera=!modoBarrera; esperarSoltar=mousePressed; }
   teclas.put(k,true);
 }
 void keyReleased() { if (key != CODED) teclas.put(Character.toLowerCase(key), false); }
