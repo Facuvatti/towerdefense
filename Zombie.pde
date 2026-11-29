@@ -100,7 +100,7 @@ class Zombie extends Entidad {
         float velocidad = max(0.1, velMax);
         float tiempoDirecto = distanciaDirecta / (velocidad * 60.0);
         int pasos = pasosCampo(pos);
-        float tiempoRodeo = pasos < 0
+        float tiempoRodeo = pasos < 0 || (pasos > 0 && ruta == null)
           ? Float.POSITIVE_INFINITY
           : max(tiempoDirecto, pasos * CELDA / (velocidad * 60.0));
         float golpesNecesarios = ceil(candidata.vida / (float) danoBarrera());
