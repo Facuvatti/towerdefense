@@ -181,3 +181,33 @@ PVector direccionCampo(PVector posicion) {
   // Normaliza el movimiento para que en diagonal no avance más rápido.
   return new PVector(DIR_X[mejorDireccion], DIR_Y[mejorDireccion]).normalize();
 }
+
+// Devuelve el primer bloque que intercepta el trayecto recto hacia el objetivo.
+// El margen contempla el radio del zombie, no solo el centro de su cuerpo.
+Barrera barreraEnLinea(PVector origen, PVector destino, float margen) {
+  PVector tramo = PVector.sub(destino, origen);
+  float largo2 = tramo.magSq();
+  if (largo2 < 0.001) return null;
+
+  Barrera primera = null;
+  float tPrimero = Float.MAX_VALUE;
+  for (Barrera b : barreras) {
+    if (!b.solida()) continue;
+    float t = ((b.pos.x - origen.x) * tramo.x + (b.pos.y - origen.y) * tramo.y) / largo2;
+    if (t < 0 || t > 1 || t >= tPrimero) continue;
+    PVector proyeccion = PVector.add(origen, PVector.mult(tramo, t));
+    if (b.distancia(proyeccion) <= margen) {
+      primera = b;
+      tPrimero = t;
+    }
+  }
+  return primera;
+}
+
+// Cantidad de pasos de la grilla hasta el objetivo más cercano; -1 significa sin ruta.
+int pasosCampo(PVector posicion) {
+  if (distCampo == null || cols <= 0 || filas <= 0) return -1;
+  int x = constrain(floor(posicion.x / CELDA), 0, cols - 1);
+  int y = constrain(floor(posicion.y / CELDA), 0, filas - 1);
+  return distCampo[y * cols + x];
+}
