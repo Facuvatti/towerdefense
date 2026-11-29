@@ -144,7 +144,9 @@ class Zombie extends Entidad {
       PVector e = PVector.sub(pos, o.pos);
       float m = e.mag();
       float distanciaMinima = radio + o.radio;
-      if (m > 0 && m < distanciaMinima) {
+      if (m < distanciaMinima) {
+        if (m < 0.001) e.set((tipo + 1) * 0.37, (tipo + 1) * 0.61);
+        else e.div(m);
         float solape = (distanciaMinima - m) / distanciaMinima;
         separacion.add(e.mult(solape));
       }
@@ -225,5 +227,52 @@ class Zombie extends Entidad {
     }
     popMatrix();
     barraVida();
+  }
+}
+
+
+// Corrección física global: elimina solapes que el steering por sí solo no puede evitar.
+// Se ejecuta después de actualizar todos los zombies, para que el resultado no dependa
+// tanto del orden en que aparecen en la lista.
+void resolverSolapamientoZombies() {
+  final int ITERACIONES = 4;
+  for (int iter = 0; iter < ITERACIONES; iter++) {
+    for (int i = 0; i < zombies.size(); i++) {
+      Zombie a = zombies.get(i);
+      for (int j = i + 1; j < zombies.size(); j++) {
+        Zombie b = zombies.get(j);
+        PVector delta = PVector.sub(b.pos, a.pos);
+        float distancia = delta.mag();
+        float minima = a.radio + b.radio;
+        if (distancia >= minima) continue;
+
+        if (distancia < 0.001) {
+          // Evita una dirección indefinida si dos zombies nacen en el mismo punto.
+          float anguloSeparacion = (i * 2.399 + j * 0.731);
+          delta.set(cos(anguloSeparacion), sin(anguloSeparacion));
+          distancia = 0;
+        } else {
+          delta.div(distancia);
+        }
+
+        float correccion = (minima - distancia) * 0.52 + 0.05;
+        a.pos.add(PVector.mult(delta, -correccion));
+        b.pos.add(PVector.mult(delta, correccion));
+      }
+    }
+
+    // La separación entre zombies no debe dejarlos incrustados en una barrera.
+    for (Zombie z : zombies) {
+      if (z.volador || z.estaSaltando()) continue;
+      int gx = floor(z.pos.x / (float) CELDA);
+      int gy = floor(z.pos.y / (float) CELDA);
+      int rango = ceil(z.radio / CELDA) + 1;
+      for (int fy = max(0, gy-rango); fy <= min(filas-1, gy+rango); fy++) {
+        for (int cx = max(0, gx-rango); cx <= min(cols-1, gx+rango); cx++) {
+          Barrera b = obtenerBarreraEnCelda(cx, fy);
+          if (b != null) b.empujar(z);
+        }
+      }
+    }
   }
 }
