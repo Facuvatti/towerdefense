@@ -35,18 +35,26 @@ class CaminoZombie {
   int revision = -1;
   int celdaObjetivo = -1;
   Entidad objetivo = null;
+  boolean rutaParcial = false;
 
   void recalcular(Zombie zombie, Entidad nuevoObjetivo) {
     objetivo = nuevoObjetivo;
     revision = revisionMapaBarrera;
     celdaObjetivo = nuevoObjetivo == null ? -1 : celdaDePosicion(nuevoObjetivo.pos);
+    rutaParcial = false;
     // Si el trayecto esta libre, perseguir la posicion real del objetivo sin waypoints.
     // A* se reserva para los zombies a los que una barrera les corta el paso.
     boolean necesitaRodeo = nuevoObjetivo != null && hayBarreras() &&
       !trayectoDirectoLibre(zombie.pos, nuevoObjetivo.pos, zombie.radio);
-    celdas = zombie.volador || !necesitaRodeo
-      ? new int[0]
-      : calcularRutaAStar(zombie, nuevoObjetivo);
+    if (zombie.volador || !necesitaRodeo) {
+      celdas = new int[0];
+    } else {
+      celdas = calcularRutaAStar(zombie, nuevoObjetivo);
+      // Si el ultimo waypoint no alcanza la zona del objetivo, es un tramo parcial:
+      // al terminarlo, el zombie se dirige directamente contra la barrera.
+      rutaParcial = celdas.length > 0 &&
+        !celdaEsObjetivo(celdas[celdas.length - 1], zombie, nuevoObjetivo);
+    }
     int celdaActual = celdaDePosicion(zombie.pos);
     siguiente = celdas.length > 0 && celdaActual != celdas[0]
       ? 0 : (celdas.length > 1 ? 1 : celdas.length);
