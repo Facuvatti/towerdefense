@@ -92,13 +92,13 @@ void sembrar(PVector objetivo, float radio, int[] fin) {
 void actualizarCampo() {
   if (!hayBarreras()) return;                         // sin barreras, el zombie puede ir directo al objetivo
 
-  if (campoSucio) {                                   // si cambió alguna barrera
-    bloquearCeldas();                                 // actualiza qué celdas no se pueden usar
-  } else if (campoT-- > 0) {                          // si no cambió nada y todavía hay espera
-    return;                                           // mantiene el cálculo anterior
+  if (campoT > 0) {                                  // limita los recálculos incluso mientras se construye
+    campoT--;
+    return;
   }
 
-  campoT = 6;                                         // vuelve a calcular cada seis frames
+  if (campoSucio) bloquearCeldas();                   // agrupa varios cambios de bloques en un solo recálculo
+  campoT = 6;                                         // vuelve a calcular como máximo cada seis frames
   for (int i = 0; i < distCampo.length; i++) {
     distCampo[i] = -1;                                // -1 significa que todavía no hay camino conocido
   }
