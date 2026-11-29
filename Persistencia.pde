@@ -413,7 +413,7 @@ class BaseDatos {
     }
 
     esperarSoltar=false; modoBarrera=false;
-    campoSucio=true; campoT=0; teclas.clear(); tienda.mensajeT=0; estado=JUEGO;
+    teclas.clear(); tienda.mensajeT=0; estado=JUEGO;
   }
 }
 
