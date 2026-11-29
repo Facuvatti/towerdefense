@@ -1,4 +1,4 @@
-// Zombie: persigue al objetivo y decide entre rodear, romper o saltar barreras.
+// Zombie: sigue una ruta A* individual y afronta las barreras que bloquean su recorrido.
 final int JEFE = 3;
 final int TIEMPO_SALTO_BARRERA = 420;   // milisegundos que cuesta cruzar una barrera saltando
 final float[] Z_RADIO   = {10, 8, 15, 22};
