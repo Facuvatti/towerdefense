@@ -78,7 +78,6 @@ void actualizarJuego() {
   if (modoBarrera) construirBarrera();   // en modo construccion el click dibuja en vez de disparar
   else if (mousePressed && mouseButton == LEFT) jugador.disparar();
   for (Barrera b : barreras) b.actualizar();   // descuenta el flash de golpe
-  actualizarCampo();
   for (Zombie z : zombies) z.actualizar();
   for (Bala b : balas) b.actualizar();
   for (Torre t : torres) t.actualizar();
@@ -105,7 +104,7 @@ void actualizarJuego() {
     if (b.murio()) {
       for (PVector p : b.puntos) astillas(p);
       quitarBarrera(b);
-      barreras.remove(i); campoSucio = true;
+      barreras.remove(i);
     }
   }
   for (int i = drops.size()-1; i >= 0; i--) {   // recoleccion al pasar por arriba
