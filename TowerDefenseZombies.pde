@@ -221,7 +221,7 @@ void dibujarHUD() {
     texto("BALAS " + jugador.municion, x, 23, 15, pocas ? color(255, 110, 100) : color(245, 220, 150), LEFT);
   x += anchos[3] + separacion;
   texto("$ " + monedas, x, 23, 15,
-        dineroFlashT > 0 ? color(210, 255, 210) : color(170, 255, 185), LEFT);
+        dineroFlashT > 0 ? color(255, 255, 150) : color(130, 220, 145), LEFT);
   x += anchos[4] + separacion;
   texto("MAT " + materiales, x, 23, 15, color(190, 220, 245), LEFT);
   x += anchos[5] + separacion;
