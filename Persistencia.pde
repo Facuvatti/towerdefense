@@ -363,12 +363,18 @@ class BaseDatos {
     for(int i=0;i<walls.size();i++) {
       JSONObject o=walls.getJSONObject(i); JSONArray pts=o.getJSONArray("puntos");
       if(pts==null || pts.size()==0) continue;
-      JSONArray first=pts.getJSONArray(0);
-      Barrera b=new Barrera(new PVector(first.getFloat(0),first.getFloat(1)));
-      for(int k=1;k<pts.size();k++) {
-        JSONArray xy=pts.getJSONArray(k); b.agregar(new PVector(xy.getFloat(0),xy.getFloat(1)));
+      int vidaAnterior=o.getInt("vida",55), vidaMaxAnterior=max(1,o.getInt("vidaMax",55));
+      float proporcionVida=constrain(vidaAnterior/(float)vidaMaxAnterior,0,1);
+      // Convierte los puntos guardados del sistema anterior en bloques de la grilla.
+      for(int k=0;k<pts.size();k++) {
+        JSONArray xy=pts.getJSONArray(k);
+        int columna=constrain(floor(xy.getFloat(0)/CELDA),0,cols-1);
+        int fila=constrain(floor(xy.getFloat(1)/CELDA),0,filas-1);
+        if(hayBarreraEnCelda(columna,fila)) continue;
+        Barrera b=new Barrera(columna,fila);
+        b.vida= max(1,round(b.vidaMax*proporcionVida));
+        barreras.add(b);
       }
-      b.vidaMax=o.getInt("vidaMax",b.vidaMax); b.vida=o.getInt("vida",b.vidaMax); barreras.add(b);
     }
 
     JSONArray ts=p.getJSONArray("torres");
@@ -402,7 +408,7 @@ class BaseDatos {
       }
     }
 
-    trazoActual=null; esperarSoltar=false; modoBarrera=false;
+    esperarSoltar=false; modoBarrera=false;
     campoSucio=true; campoT=0; teclas.clear(); tienda.mensajeT=0; estado=JUEGO;
   }
 }
