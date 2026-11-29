@@ -377,6 +377,7 @@ class BaseDatos {
         Barrera b=new Barrera(columna,fila);
         b.vida= max(1,round(b.vidaMax*proporcionVida));
         barreras.add(b);
+        marcarBarreraEnCelda(columna,fila,true);
       }
     }
 
