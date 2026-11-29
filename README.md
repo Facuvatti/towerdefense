@@ -240,8 +240,7 @@ Barrera formada por bloques cuadrados que se ajustan a la misma grilla de navega
 - **Construcción:** mantené el click izquierdo o arrastrá el mouse para colocar bloques en distintas celdas. Solo puede existir una barrera por celda; se pueden colocar bloques contiguos para formar muros.
 - **Grilla:** aparece únicamente en el modo de barrera. La vista previa marca la celda elegida y muestra el costo y la madera disponible.
 - **Ubicación:** no se pueden colocar bloques sobre la torre, las torretas, el jugador ni fuera del mapa.
-- **Zombies:** todos pueden romper bloques. El daño por golpe es proporcional al radio/tamaño del zombie. Si hay un camino alternativo, comparan el tiempo estimado de rodear con el de romper el bloque y eligen la opción más rápida.
-- **Saltar barreras:** es un atributo opcional del taller. El zombie puede saltar el bloque si el tiempo de salto resulta menor que rodearlo o romperlo; el salto tiene duración y animación.
+- **Zombies:** cada uno calcula y conserva su propia ruta A* sobre la misma grilla 8×8 de las barreras. El tamaño del zombie determina el espacio libre que necesita para atravesar cada celda. Si una barrera recién colocada bloquea su recorrido, el zombie la rompe con daño proporcional a su radio o la salta si tiene ese atributo.
 - **Volador:** es otro atributo opcional. Los voladores atraviesan las barreras por el camino directo, sin dañarlas y sin perder tiempo.
 - **Persistencia:** los atributos de salto y vuelo se guardan tanto en la creación personalizada como en el estado de las partidas.
 
@@ -256,7 +255,7 @@ Barrera formada por bloques cuadrados que se ajustan a la misma grilla de navega
 
 ### Camino (`Camino.pde`)
 
-Campo de flujo: una grilla de celdas de 8 px donde cada celda guarda cuántos pasos faltan hasta el objetivo más cercano (jugador, torre o torretas), calculado con un BFS desde los objetivos. Las celdas pegadas a una barrera quedan bloqueadas. El campo se recalcula como máximo cada seis frames, agrupando los bloques colocados mientras se arrastra el mouse. Cada zombie actualiza su decisión de rodear, romper o saltar cada 120 ms; las colisiones consultan solamente las celdas cercanas mediante referencias directas. Los voladores no usan obstáculos y avanzan directamente.
+La grilla de navegación usa exactamente el mismo origen, tamaño y coordenadas que la grilla de construcción de barreras (`CELDA = 8`). Cada objeto `CaminoZombie` almacena una ruta A* propia para ese enemigo; no existe un campo de distancias compartido ni una selección local de direcciones que cambie cada pocos frames. La ruta solo se recalcula al destruirse una barrera o cuando aparece otro objetivo disponible más cercano. La transitabilidad de cada celda considera el radio del zombie, y las diagonales no permiten cortar esquinas. Los voladores ignoran la grilla y avanzan directamente.
 
 ### Torretas (`Torre.pde`)
 
