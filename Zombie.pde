@@ -17,7 +17,7 @@ class Zombie extends Entidad {
   String creacionId = "";
   boolean puedeSaltar = false;
   boolean volador = false;
-  int inicioSaltoMs = -1, finSaltoMs = -1;
+  int inicioSaltoMs = -1, finSaltoMs = -1, duracionSaltoActualMs = TIEMPO_SALTO_BARRERA;
 
   Zombie(float x, float y, int tipo) {
     super(x, y, Z_RADIO[tipo], Z_VIDA[tipo], Z_DANO[tipo], Z_COOLDOWN[tipo]);
@@ -54,16 +54,23 @@ class Zombie extends Entidad {
     return puedeSaltar && finSaltoMs > millis();
   }
 
+  int duracionSaltoMs() {
+    float distanciaCruce = CELDA + radio * 2;
+    float framesNecesarios = distanciaCruce / max(0.1, velMax);
+    return constrain(round(framesNecesarios * 1000.0 / 60.0), TIEMPO_SALTO_BARRERA, 2500);
+  }
+
   void iniciarSalto() {
     if (estaSaltando()) return;
     inicioSaltoMs = millis();
-    finSaltoMs = inicioSaltoMs + TIEMPO_SALTO_BARRERA;
+    duracionSaltoActualMs = duracionSaltoMs();
+    finSaltoMs = inicioSaltoMs + duracionSaltoActualMs;
   }
 
   float alturaVisual() {
     if (volador) return radio * 0.8;
     if (!estaSaltando()) return 0;
-    float progreso = constrain((millis() - inicioSaltoMs) / (float) TIEMPO_SALTO_BARRERA, 0, 1);
+    float progreso = constrain((millis() - inicioSaltoMs) / (float) duracionSaltoActualMs, 0, 1);
     return sin(progreso * PI) * radio * 1.6;
   }
 
@@ -91,14 +98,14 @@ class Zombie extends Entidad {
 
       if (candidata != null) {
         float velocidad = max(0.1, velMax);
-        float tiempoDirecto = distanciaDirecta / velocidad;
+        float tiempoDirecto = distanciaDirecta / (velocidad * 60.0);
         int pasos = pasosCampo(pos);
         float tiempoRodeo = pasos < 0
           ? Float.POSITIVE_INFINITY
-          : max(tiempoDirecto, pasos * CELDA / velocidad);
+          : max(tiempoDirecto, pasos * CELDA / (velocidad * 60.0));
         float golpesNecesarios = ceil(candidata.vida / (float) danoBarrera());
         float tiempoRomper = tiempoDirecto + golpesNecesarios * max(1, cooldown) / 1000.0;
-        float tiempoSaltar = tiempoDirecto + TIEMPO_SALTO_BARRERA / 1000.0;
+        float tiempoSaltar = tiempoDirecto + duracionSaltoMs() / 1000.0;
 
         // Se compara el tiempo total estimado de cada alternativa hasta el objetivo.
         if (puedeSaltar && tiempoSaltar < tiempoRodeo && tiempoSaltar <= tiempoRomper) {
