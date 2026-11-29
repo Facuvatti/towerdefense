@@ -301,11 +301,30 @@ int[] calcularRutaAStar(Zombie zombie, Entidad objetivo) {
     heuristicaRuta(inicio, destinoAprox, zombie.radio + objetivo.radio + CELDA * 0.72)));
 
   int meta = -1;
-  while (!abiertos.isEmpty()) {
+  // Limita el trabajo por zombie para que un objetivo encerrado no provoque
+  // una busqueda exhaustiva de toda la grilla en un mismo frame.
+  int limiteExpansiones = min(total, max(512, min(1200, total / 4)));
+  int expansiones = 0;
+
+  // Mejor celda alcanzable hasta ahora: sirve como destino parcial si no hay
+  // una ruta completa o si se alcanza el presupuesto de busqueda.
+  int mejorParcial = inicio;
+  float mejorDistancia = PVector.dist(centroDeCelda(inicio), objetivo.pos);
+
+  while (!abiertos.isEmpty() && expansiones < limiteExpansiones) {
     NodoAStar nodo = abiertos.poll();
     int actual = nodo.indice;
     if (cerrado[actual] || nodo.costo != costo[actual]) continue;
     cerrado[actual] = true;
+    expansiones++;
+
+    float distanciaObjetivo = PVector.dist(centroDeCelda(actual), objetivo.pos);
+    if (distanciaObjetivo < mejorDistancia - 0.01 ||
+        (abs(distanciaObjetivo - mejorDistancia) <= 0.01 &&
+         costo[actual] < costo[mejorParcial])) {
+      mejorDistancia = distanciaObjetivo;
+      mejorParcial = actual;
+    }
 
     if (celdaEsObjetivo(actual, zombie, objetivo) &&
         (actual == inicio || celdaTransitable(actual, zombie.radio))) {
@@ -343,7 +362,9 @@ int[] calcularRutaAStar(Zombie zombie, Entidad objetivo) {
     }
   }
 
-  if (meta < 0) return new int[0];
+  // Si no puede llegar por un pasillo, no queda inmovil: sigue la mejor ruta
+  // parcial hasta acercarse al obstaculo y luego avanza directo para golpearlo.
+  if (meta < 0) meta = mejorParcial;
 
   int cantidad = 0;
   for (int celda = meta; celda >= 0; celda = padre[celda]) cantidad++;
