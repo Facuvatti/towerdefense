@@ -457,6 +457,11 @@ void mouseDragged() {
 }
 void mouseReleased() { if(estado==EDITOR) trazoActualEditor=null; }
 void keyPressed() {
+  // Durante la partida ESC no cambia de estado ni cierra la aplicacion: no hace nada.
+  if (key == ESC && (estado == JUEGO || estado == PAUSA || estado == TIENDA || estado == FIN)) {
+    key = 0;
+    return;
+  }
   boolean enter=(key==ENTER || key==RETURN); char k=Character.toLowerCase(key);
   if(estado==EDITOR) {
     if(key==CODED) {
@@ -494,12 +499,6 @@ void keyPressed() {
     if(key==ESC) { key=0; estado=MENU; return; }
     if(k=='n') { nuevaPartida(); return; }
     if(enter && partidasDisponibles.size()>0) { baseDatos.reanudarPartida(partidasDisponibles.get(partidaSeleccionada)); return; }
-    return;
-  }
-  // ESC no cierra la aplicación durante una partida ni mientras está pausada.
-  // Se consume la tecla para impedir el cierre automático de Processing.
-  if(key==ESC && (estado==JUEGO || estado==PAUSA || estado==TIENDA || estado==FIN)) {
-    key=0;
     return;
   }
   if(key==CODED) return;
