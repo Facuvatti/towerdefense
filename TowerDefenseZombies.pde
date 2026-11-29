@@ -25,7 +25,8 @@ ArrayList<JSONObject> partidasDisponibles = new ArrayList<JSONObject>();
 int partidaSeleccionada = 0;
 
 void setup() {
-  size(960, 640);
+  size(1920,1080);
+  fullScreen();
   noSmooth();
   baseDatos.cargar();
   iniciarCampo();
