@@ -150,15 +150,32 @@ int buscarInicioRuta(PVector posicion, float radio) {
     int yMin = max(0, centroY - rango);
     int yMax = min(filas - 1, centroY + rango);
 
-    for (int y = yMin; y <= yMax; y++) {
-      for (int x = xMin; x <= xMax; x++) {
-        if (max(abs(x - centroX), abs(y - centroY)) != rango) continue;
-        int indice = y * cols + x;
-        if (!celdaTransitable(indice, radio)) continue;
-        float distancia = PVector.dist(posicion, centroDeCelda(indice));
-        if (distancia < menorDistancia) {
-          menorDistancia = distancia;
-          mejor = indice;
+    // Revisa el perimetro del anillo, sin volver a recorrer su interior.
+    for (int x = xMin; x <= xMax; x++) {
+      int arriba = yMin * cols + x;
+      if (celdaTransitable(arriba, radio)) {
+        float d = PVector.dist(posicion, centroDeCelda(arriba));
+        if (d < menorDistancia) { menorDistancia = d; mejor = arriba; }
+      }
+      if (yMax != yMin) {
+        int abajo = yMax * cols + x;
+        if (celdaTransitable(abajo, radio)) {
+          float d = PVector.dist(posicion, centroDeCelda(abajo));
+          if (d < menorDistancia) { menorDistancia = d; mejor = abajo; }
+        }
+      }
+    }
+    for (int y = yMin + 1; y < yMax; y++) {
+      int izquierda = y * cols + xMin;
+      if (celdaTransitable(izquierda, radio)) {
+        float d = PVector.dist(posicion, centroDeCelda(izquierda));
+        if (d < menorDistancia) { menorDistancia = d; mejor = izquierda; }
+      }
+      if (xMax != xMin) {
+        int derecha = y * cols + xMax;
+        if (celdaTransitable(derecha, radio)) {
+          float d = PVector.dist(posicion, centroDeCelda(derecha));
+          if (d < menorDistancia) { menorDistancia = d; mejor = derecha; }
         }
       }
     }
