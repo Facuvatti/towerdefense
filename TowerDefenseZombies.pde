@@ -104,7 +104,7 @@ void actualizarJuego() {
     Barrera b = barreras.get(i);
     if (b.murio()) {
       for (PVector p : b.puntos) astillas(p);
-      marcarBarreraEnCelda(b.columna, b.fila, false);
+      quitarBarrera(b);
       barreras.remove(i); campoSucio = true;
     }
   }
