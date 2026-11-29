@@ -146,6 +146,12 @@ class Tienda {
       color cb = !it.disponible() ? color(110) : (activo ? color(120, 240, 130) : color(230, 90, 80));
       texto(it.boton(), px + pw - 26, y + 20, 14, cb, RIGHT);
     }
+    if (gastoT > 0) {
+      float avanceGasto = 1 - gastoT / 48.0;
+      int alfaGasto = round(255 * gastoT / 48.0);
+      texto("-$" + gastoMonto, px + pw - 66, py + 54 - avanceGasto * 18, 14,
+            color(255, 238, 150, alfaGasto), CENTER);
+    }
     String pie = mensajeT > 0 ? mensaje : Character.toUpperCase(jugador.controles.get("tienda")) + ": cerrar   |   1-" + jugador.armas.size() + ": cambiar arma";
     texto(pie, width/2, py + ph - 22, 13, mensajeT > 0 ? color(255, 220, 80) : color(170), CENTER);
     if (mensajeT > 0) mensajeT--;
