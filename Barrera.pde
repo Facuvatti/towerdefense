@@ -71,7 +71,7 @@ class Barrera extends Entidad {
     color base = flash > 0 ? color(255) : color(145, 101, 58);
     rectMode(CENTER); noStroke();
     fill(0, 85); rect(pos.x + 1, pos.y + 1, CELDA, CELDA);
-    fill(base); rect(pos.x, pos.y, CELDA - 1, CELDA - 1);
+    fill(base); rect(pos.x, pos.y, CELDA, CELDA);
     fill(lerpColor(base, color(235, 190, 120), 0.28));
     rect(pos.x, pos.y - CELDA*0.22, CELDA - 2, 1);
     fill(lerpColor(base, color(45, 30, 18), 0.35));
