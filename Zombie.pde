@@ -227,3 +227,71 @@ class Zombie extends Entidad {
     barraVida();
   }
 }
+
+
+// Resuelve los solapamientos que quedan despues del movimiento de todos los zombies.
+// Es una correccion fisica posterior: no modifica objetivos, waypoints ni rutas A*.
+void resolverSeparacionZombies() {
+  final int ITERACIONES = 8;
+  final float MARGEN_SEPARACION = 1.0;
+
+  for (int iteracion = 0; iteracion < ITERACIONES; iteracion++) {
+    boolean huboSolapamiento = false;
+
+    for (int i = 0; i < zombies.size(); i++) {
+      Zombie a = zombies.get(i);
+
+      for (int j = i + 1; j < zombies.size(); j++) {
+        Zombie b = zombies.get(j);
+
+        float dx = a.pos.x - b.pos.x;
+        float dy = a.pos.y - b.pos.y;
+        float distancia2 = dx * dx + dy * dy;
+        float distanciaMinima = a.radio + b.radio + MARGEN_SEPARACION;
+
+        if (distancia2 >= distanciaMinima * distanciaMinima) continue;
+
+        float distancia;
+        float nx, ny;
+
+        // Si coinciden exactamente, se usa una direccion estable para poder separarlos.
+        if (distancia2 < 0.0001) {
+          float anguloSeparacion = ((i * 31 + j * 17) % 360) * PI / 180.0;
+          nx = cos(anguloSeparacion);
+          ny = sin(anguloSeparacion);
+          distancia = 0;
+        } else {
+          distancia = sqrt(distancia2);
+          nx = dx / distancia;
+          ny = dy / distancia;
+        }
+
+        // Los zombies grandes ofrecen mas resistencia al desplazamiento.
+        float inversaMasaA = 1.0 / max(0.0001, a.radio * a.radio);
+        float inversaMasaB = 1.0 / max(0.0001, b.radio * b.radio);
+        float sumaInversas = inversaMasaA + inversaMasaB;
+        float factorA = inversaMasaA / sumaInversas;
+        float factorB = inversaMasaB / sumaInversas;
+
+        float correccion = distanciaMinima - distancia + 0.01;
+        a.pos.add(nx * correccion * factorA, ny * correccion * factorA);
+        b.pos.add(-nx * correccion * factorB, -ny * correccion * factorB);
+
+        // Elimina solamente la velocidad relativa que los estaba acercando.
+        float velocidadRelativa = (a.vel.x - b.vel.x) * nx +
+                                  (a.vel.y - b.vel.y) * ny;
+        if (velocidadRelativa < 0) {
+          float impulso = -velocidadRelativa;
+          a.vel.add(nx * impulso * factorA, ny * impulso * factorA);
+          b.vel.add(-nx * impulso * factorB, -ny * impulso * factorB);
+        }
+
+        if (a.vel.magSq() > 0.04) a.angulo = a.vel.heading();
+        if (b.vel.magSq() > 0.04) b.angulo = b.vel.heading();
+        huboSolapamiento = true;
+      }
+    }
+
+    if (!huboSolapamiento) break;
+  }
+}
