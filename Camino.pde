@@ -1,216 +1,258 @@
-// Camino: calcula por donde tienen que avanzar los zombies para rodear las barreras.
-// Divide el mapa en celdas y calcula la distancia desde cada celda hasta los objetivos.
-// Cada zombie elige una celda vecina que esté mas cerca de un objetivo.
+// Navegacion individual sobre la misma grilla 8x8 que utilizan las barreras.
+// Cada zombie conserva su ruta A* y solo la reemplaza si cambia el objetivo
+// por otro mas cercano o si se destruye una barrera.
 
-final int CELDA = 8;                 // ancho y alto de cada celda, en pixeles
-final float MARGEN_CAMINO = 15;      // espacio extra alrededor de las barreras
+final int CELDA = 8;
+int cols, filas;
+boolean[] ocupacionBarrera;
+Barrera[] barreraPorCelda;
+int cantidadBarrerasEnMapa = 0;
+int revisionMapaBarrera = 0;
 
-int cols, filas;                     // cantidad de columnas y filas del mapa
-int[] distCampo, cola;               // distancia al objetivo y cola usada por el recorrido BFS
-boolean[] bloqueada;                 // celdas bloqueadas para el camino de los zombies
-boolean[] ocupacionBarrera;          // consulta rápida para saber si ya existe un bloque en una celda
-Barrera[] barreraPorCelda;           // referencia directa al bloque de cada celda ocupada
-int cantidadBarrerasEnMapa = 0;      // permite saber en O(1) si hay obstáculos
-boolean campoSucio = true;           // indica que hay que volver a calcular las celdas bloqueadas
-int campoT = 0;                      // espera entre actualizaciones del camino
-
-// Ocho direcciones posibles: incluye diagonales para que los zombies puedan moverse libremente.
 final int[] DIR_X = {0, 1, 1, 1, 0, -1, -1, -1};
 final int[] DIR_Y = {-1, -1, 0, 1, 1, 1, 0, -1};
 
-// Prepara los arreglos según el tamaño de la ventana.
-void iniciarCampo() {
-  cols = ceil(width / (float) CELDA);                 // calcula cuántas columnas entran
-  filas = ceil(height / (float) CELDA);               // calcula cuántas filas entran
-  distCampo = new int[cols * filas];                  // reserva una distancia por celda
-  cola = new int[cols * filas];                       // reserva espacio para recorrer las celdas
-  bloqueada = new boolean[cols * filas];              // reserva el estado de bloqueo de cada celda
-  ocupacionBarrera = new boolean[cols * filas];        // evita recorrer todas las barreras al construir
-  barreraPorCelda = new Barrera[cols * filas];            // acceso directo para colisiones locales
-  cantidadBarrerasEnMapa = 0;
-  campoSucio = true;                                  // fuerza el primer cálculo
-  campoT = 0;                                         // permite actualizar inmediatamente
+class NodoAStar implements Comparable<NodoAStar> {
+  int indice, costo, prioridad;
+
+  NodoAStar(int indice, int costo, int prioridad) {
+    this.indice = indice;
+    this.costo = costo;
+    this.prioridad = prioridad;
+  }
+
+  public int compareTo(NodoAStar otro) {
+    if (prioridad != otro.prioridad) return prioridad - otro.prioridad;
+    return otro.costo - costo;
+  }
 }
 
-// Devuelve true si existe al menos una barrera que todavía esté en el mapa.
+// Ruta persistente y exclusiva de un zombie.
+class CaminoZombie {
+  int[] celdas = new int[0];
+  int siguiente = 1;
+  int revision = -1;
+  Entidad objetivo = null;
+
+  void recalcular(Zombie zombie, Entidad nuevoObjetivo) {
+    objetivo = nuevoObjetivo;
+    revision = revisionMapaBarrera;
+    celdas = zombie.volador || nuevoObjetivo == null
+      ? new int[0]
+      : calcularRutaAStar(zombie, nuevoObjetivo);
+    siguiente = celdas.length > 1 ? 1 : celdas.length;
+  }
+
+  PVector direccion(Zombie zombie, Entidad objetivoActual) {
+    if (celdas == null || celdas.length == 0) return direccionDirecta(zombie, objetivoActual);
+
+    int celdaActual = celdaDePosicion(zombie.pos);
+    while (siguiente < celdas.length) {
+      PVector centro = centroDeCelda(celdas[siguiente]);
+      if (celdaActual == celdas[siguiente] ||
+          PVector.dist(zombie.pos, centro) <= CELDA * 0.38) {
+        siguiente++;
+      } else {
+        break;
+      }
+    }
+
+    // Al alcanzar el ultimo nodo, se corrige la aproximacion hacia el objetivo real.
+    if (siguiente >= celdas.length) return direccionDirecta(zombie, objetivoActual);
+
+    PVector destino = centroDeCelda(celdas[siguiente]);
+    PVector direccion = PVector.sub(destino, zombie.pos);
+    if (direccion.magSq() < 0.001) return direccionDirecta(zombie, objetivoActual);
+    return direccion.normalize();
+  }
+
+  PVector direccionDirecta(Zombie zombie, Entidad objetivoActual) {
+    if (objetivoActual == null) return new PVector();
+    PVector d = PVector.sub(objetivoActual.pos, zombie.pos);
+    if (d.magSq() > 0.001) d.normalize();
+    return d;
+  }
+}
+
+void iniciarCampo() {
+  cols = ceil(width / (float) CELDA);
+  filas = ceil(height / (float) CELDA);
+  ocupacionBarrera = new boolean[cols * filas];
+  barreraPorCelda = new Barrera[cols * filas];
+  cantidadBarrerasEnMapa = 0;
+  revisionMapaBarrera = 0;
+}
+
 boolean hayBarreras() {
   return cantidadBarrerasEnMapa > 0;
 }
 
-// Marca como bloqueadas las celdas que están demasiado cerca de una barrera.
-void bloquearCeldas() {
-  for (int i = 0; i < bloqueada.length; i++) {        // recorre todas las celdas
-    bloqueada[i] = false;                             // empieza suponiendo que están libres
-  }
-
-  float margen = CELDA / 2 + MARGEN_CAMINO;  // grosor de la barrera más espacio de seguridad
-  PVector centroCelda = new PVector();                // punto reutilizable para medir distancias
-
-  for (Barrera b : barreras) {                        // revisa cada barrera
-    if (!b.solida()) continue;                        // ignora las barreras destruidas
-
-    // Limita el cálculo al rectángulo cercano a la barrera para no revisar todo el mapa.
-    int xMin = max(0, floor((b.minX - margen) / CELDA));
-    int xMax = min(cols - 1, floor((b.maxX + margen) / CELDA));
-    int yMin = max(0, floor((b.minY - margen) / CELDA));
-    int yMax = min(filas - 1, floor((b.maxY + margen) / CELDA));
-
-    for (int y = yMin; y <= yMax; y++) {              // recorre las filas cercanas
-      for (int x = xMin; x <= xMax; x++) {            // recorre las columnas cercanas
-        centroCelda.set(x * CELDA + CELDA / 2, y * CELDA + CELDA / 2); // obtiene el centro de la celda
-        if (b.distancia(centroCelda) < margen) {      // comprueba si está demasiado cerca
-          bloqueada[y * cols + x] = true;             // impide que el camino pase por ahí
-        }
-      }
-    }
-  }
-
-  campoSucio = false;                                 // las celdas bloqueadas ya están actualizadas
+int indiceCelda(int columna, int fila) {
+  if (ocupacionBarrera == null || columna < 0 || fila < 0 ||
+      columna >= cols || fila >= filas) return -1;
+  return fila * cols + columna;
 }
 
-// Agrega a la cola las celdas que forman parte del objetivo.
-void sembrar(PVector objetivo, float radio, int[] fin) {
-  // Calcula qué celdas están dentro del área aproximada del objetivo.
-  int xMin = max(0, floor((objetivo.x - radio) / CELDA));
-  int xMax = min(cols - 1, floor((objetivo.x + radio) / CELDA));
-  int yMin = max(0, floor((objetivo.y - radio) / CELDA));
-  int yMax = min(filas - 1, floor((objetivo.y + radio) / CELDA));
-
-  for (int y = yMin; y <= yMax; y++) {                // recorre las filas del área
-    for (int x = xMin; x <= xMax; x++) {              // recorre las columnas del área
-      int i = y * cols + x;                           // convierte coordenadas de grilla en índice
-
-      if (distCampo[i] == -1 && !bloqueada[i]) {      // evita repetir celdas y evita objetivos bloqueados
-        distCampo[i] = 0;                             // el objetivo tiene distancia cero
-        cola[fin[0]++] = i;                           // agrega la celda a la cola del BFS
-      }
-    }
-  }
+boolean hayBarreraEnCelda(int columna, int fila) {
+  int indice = indiceCelda(columna, fila);
+  return indice >= 0 && ocupacionBarrera[indice];
 }
 
-// Calcula las distancias desde los objetivos hacia el resto del mapa.
-void actualizarCampo() {
-  if (!hayBarreras()) return;                         // sin barreras, el zombie puede ir directo al objetivo
-
-  if (campoT > 0) {                                  // limita los recálculos incluso mientras se construye
-    campoT--;
-    return;
-  }
-
-  if (campoSucio) bloquearCeldas();                   // agrupa varios cambios de bloques en un solo recálculo
-  campoT = 6;                                         // vuelve a calcular como máximo cada seis frames
-  for (int i = 0; i < distCampo.length; i++) {
-    distCampo[i] = -1;                                // -1 significa que todavía no hay camino conocido
-  }
-
-  int[] fin = {0};                                    // posición donde se agregará la próxima celda a la cola
-
-  // Si el jugador está fuera de la torre, es un objetivo.
-  // También lo es siempre que la torre ya no exista: así no queda el campo sin destinos.
-  if (!jugador.enTorre || torre == null) {
-    sembrar(jugador.pos, jugador.radio + CELDA, fin);
-  }
-
-  if (torre != null) {                                // si la torre sigue en pie
-    sembrar(torre.pos, torre.radio + CELDA, fin);     // los zombies también pueden dirigirse a ella
-  }
-
-  for (Torre t : torres) {                             // revisa las torretas construidas
-    sembrar(t.pos, t.radio + CELDA, fin);             // cada torreta también es un objetivo
-  }
-
-  // BFS: expande el recorrido desde los objetivos hacia las celdas vecinas.
-  int inicio = 0;                                     // primera posición pendiente de procesar
-  while (inicio < fin[0]) {                           // continúa mientras queden celdas en la cola
-    int actual = cola[inicio++];                      // toma la próxima celda
-    int x = actual % cols;                            // obtiene su columna
-    int y = actual / cols;                            // obtiene su fila
-
-    for (int d = 0; d < 8; d++) {                     // prueba las ocho direcciones, incluidas las diagonales
-      int nx = x + DIR_X[d];                          // columna de la celda vecina
-      int ny = y + DIR_Y[d];                          // fila de la celda vecina
-
-      if (nx < 0 || ny < 0 || nx >= cols || ny >= filas) continue; // evita salir del mapa
-
-      int vecino = ny * cols + nx;                    // convierte la posición vecina en índice
-      if (bloqueada[vecino]) continue;                // no atraviesa barreras
-      if (distCampo[vecino] != -1) continue;          // no procesa dos veces la misma celda
-
-      // Evita cruzar en diagonal entre dos celdas bloqueadas (cortar una esquina).
-      if (DIR_X[d] != 0 && DIR_Y[d] != 0) {
-        int lateralX = y * cols + nx;                 // celda horizontal contigua
-        int lateralY = ny * cols + x;                 // celda vertical contigua
-        if (bloqueada[lateralX] || bloqueada[lateralY]) continue;
-      }
-
-      distCampo[vecino] = distCampo[actual] + 1;      // la vecina está un paso más lejos del objetivo
-      cola[fin[0]++] = vecino;                        // agrega la vecina para procesarla después
-    }
-  }
+Barrera obtenerBarreraEnCelda(int columna, int fila) {
+  int indice = indiceCelda(columna, fila);
+  return indice >= 0 ? barreraPorCelda[indice] : null;
 }
 
-// Devuelve hacia qué lado debe avanzar un zombie según las distancias calculadas.
-// Devuelve null si no hay barreras, si ya llegó o si no existe un camino calculado.
-PVector direccionCampo(PVector posicion) {
-  if (!hayBarreras()) return null;                    // sin barreras se usa el movimiento directo
-
-  int x = constrain(floor(posicion.x / CELDA), 0, cols - 1); // columna donde está el zombie
-  int y = constrain(floor(posicion.y / CELDA), 0, filas - 1); // fila donde está el zombie
-  int actual = y * cols + x;                          // índice de la celda actual
-  int distanciaActual = distCampo[actual];            // distancia de esa celda al objetivo
-
-  if (distanciaActual == 0) return null;              // ya está dentro del área del objetivo
-
-  int mejorDireccion = -1;                            // todavía no encontró una salida
-  int menorDistancia = distanciaActual >= 0 ? distanciaActual : Integer.MAX_VALUE;
-
-  for (int d = 0; d < 8; d++) {                       // revisa las ocho celdas vecinas
-    int nx = x + DIR_X[d];                            // columna vecina
-    int ny = y + DIR_Y[d];                             // fila vecina
-
-    if (nx < 0 || ny < 0 || nx >= cols || ny >= filas) continue; // ignora posiciones fuera del mapa
-
-    int vecino = ny * cols + nx;                      // índice de la celda vecina
-    int distanciaVecina = distCampo[vecino];          // distancia de la vecina al objetivo
-
-    if (distanciaVecina >= 0 && distanciaVecina < menorDistancia) {
-      menorDistancia = distanciaVecina;               // guarda la nueva distancia más corta
-      mejorDireccion = d;                              // guarda qué dirección lleva a esa celda
-    }
-  }
-
-  if (mejorDireccion == -1) return null;               // no encontró una celda que acerque al objetivo
-
-  // Normaliza el movimiento para que en diagonal no avance más rápido.
-  return new PVector(DIR_X[mejorDireccion], DIR_Y[mejorDireccion]).normalize();
+void registrarBarrera(Barrera b) {
+  int indice = indiceCelda(b.columna, b.fila);
+  if (indice < 0) return;
+  if (!ocupacionBarrera[indice]) cantidadBarrerasEnMapa++;
+  ocupacionBarrera[indice] = true;
+  barreraPorCelda[indice] = b;
 }
 
-// Devuelve el primer bloque que intercepta el trayecto recto hacia el objetivo.
-// El margen contempla el radio del zombie, no solo el centro de su cuerpo.
-Barrera barreraEnLinea(PVector origen, PVector destino, float margen) {
-  PVector tramo = PVector.sub(destino, origen);
-  float largo2 = tramo.magSq();
-  if (largo2 < 0.001) return null;
-
-  Barrera primera = null;
-  float tPrimero = Float.MAX_VALUE;
-  for (Barrera b : barreras) {
-    if (!b.solida()) continue;
-    float t = ((b.pos.x - origen.x) * tramo.x + (b.pos.y - origen.y) * tramo.y) / largo2;
-    if (t < 0 || t > 1 || t >= tPrimero) continue;
-    PVector proyeccion = PVector.add(origen, PVector.mult(tramo, t));
-    if (b.distancia(proyeccion) <= margen) {
-      primera = b;
-      tPrimero = t;
-    }
-  }
-  return primera;
+// Se invoca al destruir el bloque: todas las rutas existentes quedan desactualizadas.
+void quitarBarrera(Barrera b) {
+  int indice = indiceCelda(b.columna, b.fila);
+  if (indice < 0 || barreraPorCelda[indice] != b) return;
+  ocupacionBarrera[indice] = false;
+  barreraPorCelda[indice] = null;
+  cantidadBarrerasEnMapa = max(0, cantidadBarrerasEnMapa - 1);
+  revisionMapaBarrera++;
 }
 
-// Cantidad de pasos de la grilla hasta el objetivo más cercano; -1 significa sin ruta.
-int pasosCampo(PVector posicion) {
-  if (distCampo == null || cols <= 0 || filas <= 0) return -1;
+int celdaDePosicion(PVector posicion) {
   int x = constrain(floor(posicion.x / CELDA), 0, cols - 1);
   int y = constrain(floor(posicion.y / CELDA), 0, filas - 1);
-  return distCampo[y * cols + x];
+  return y * cols + x;
+}
+
+PVector centroDeCelda(int indice) {
+  int x = indice % cols;
+  int y = indice / cols;
+  return new PVector(x * CELDA + CELDA * 0.5, y * CELDA + CELDA * 0.5);
+}
+
+// La celda mantiene exactamente el tamano y origen de la grilla de barreras.
+// La transitable depende del radio del zombie, no de un margen global arbitrario.
+boolean celdaTransitable(int indice, float radio) {
+  int x = indice % cols;
+  int y = indice / cols;
+  float px = x * CELDA + CELDA * 0.5;
+  float py = y * CELDA + CELDA * 0.5;
+
+  if (px < radio || px > width - radio ||
+      py < 48 + radio || py > height - radio) return false;
+
+  int rango = ceil(radio / CELDA) + 1;
+  float radio2 = radio * radio;
+
+  for (int by = max(0, y - rango); by <= min(filas - 1, y + rango); by++) {
+    for (int bx = max(0, x - rango); bx <= min(cols - 1, x + rango); bx++) {
+      Barrera b = obtenerBarreraEnCelda(bx, by);
+      if (b == null || !b.solida()) continue;
+
+      float qx = constrain(px, b.minX, b.maxX);
+      float qy = constrain(py, b.minY, b.maxY);
+      float dx = px - qx;
+      float dy = py - qy;
+      if (dx * dx + dy * dy < radio2) return false;
+    }
+  }
+  return true;
+}
+
+boolean celdaEsObjetivo(int indice, Zombie zombie, Entidad objetivo) {
+  PVector centro = centroDeCelda(indice);
+  float alcance = zombie.radio + objetivo.radio + CELDA * 0.72;
+  return PVector.dist(centro, objetivo.pos) <= alcance;
+}
+
+int heuristicaRuta(int desde, int hasta, float radioObjetivo) {
+  int x1 = desde % cols, y1 = desde / cols;
+  int x2 = hasta % cols, y2 = hasta / cols;
+  int dx = abs(x1 - x2);
+  int dy = abs(y1 - y2);
+  int diagonal = min(dx, dy);
+  int recto = max(dx, dy) - diagonal;
+  int distancia = diagonal * 14 + recto * 10;
+  int margen = ceil(radioObjetivo / CELDA) * 14;
+  return max(0, distancia - margen);
+}
+
+// A*: una busqueda independiente por zombie, con costo diagonal 14 y recto 10.
+int[] calcularRutaAStar(Zombie zombie, Entidad objetivo) {
+  if (cols <= 0 || filas <= 0 || objetivo == null) return new int[0];
+
+  int total = cols * filas;
+  int inicio = celdaDePosicion(zombie.pos);
+  int destinoAprox = celdaDePosicion(objetivo.pos);
+
+  int[] padre = new int[total];
+  int[] costo = new int[total];
+  boolean[] cerrado = new boolean[total];
+  for (int i = 0; i < total; i++) {
+    padre[i] = -1;
+    costo[i] = Integer.MAX_VALUE;
+  }
+
+  java.util.PriorityQueue<NodoAStar> abiertos =
+    new java.util.PriorityQueue<NodoAStar>();
+
+  costo[inicio] = 0;
+  abiertos.add(new NodoAStar(inicio, 0,
+    heuristicaRuta(inicio, destinoAprox, zombie.radio + objetivo.radio)));
+
+  int meta = -1;
+  while (!abiertos.isEmpty()) {
+    NodoAStar nodo = abiertos.poll();
+    int actual = nodo.indice;
+    if (cerrado[actual] || nodo.costo != costo[actual]) continue;
+    cerrado[actual] = true;
+
+    if (celdaEsObjetivo(actual, zombie, objetivo) &&
+        (actual == inicio || celdaTransitable(actual, zombie.radio))) {
+      meta = actual;
+      break;
+    }
+
+    int x = actual % cols;
+    int y = actual / cols;
+    for (int d = 0; d < 8; d++) {
+      int nx = x + DIR_X[d];
+      int ny = y + DIR_Y[d];
+      if (nx < 0 || ny < 0 || nx >= cols || ny >= filas) continue;
+
+      int vecino = ny * cols + nx;
+      if (cerrado[vecino] || !celdaTransitable(vecino, zombie.radio)) continue;
+
+      // No permite cortar esquinas: las dos celdas laterales tambien deben ser transitables.
+      boolean diagonal = DIR_X[d] != 0 && DIR_Y[d] != 0;
+      if (diagonal) {
+        int lateralX = y * cols + nx;
+        int lateralY = ny * cols + x;
+        if (!celdaTransitable(lateralX, zombie.radio) ||
+            !celdaTransitable(lateralY, zombie.radio)) continue;
+      }
+
+      int nuevoCosto = costo[actual] + (diagonal ? 14 : 10);
+      if (nuevoCosto >= costo[vecino]) continue;
+
+      costo[vecino] = nuevoCosto;
+      padre[vecino] = actual;
+      int prioridad = nuevoCosto +
+        heuristicaRuta(vecino, destinoAprox, zombie.radio + objetivo.radio);
+      abiertos.add(new NodoAStar(vecino, nuevoCosto, prioridad));
+    }
+  }
+
+  if (meta < 0) return new int[0];
+
+  int cantidad = 0;
+  for (int celda = meta; celda >= 0; celda = padre[celda]) cantidad++;
+  int[] resultado = new int[cantidad];
+  int indice = cantidad - 1;
+  for (int celda = meta; celda >= 0; celda = padre[celda])
+    resultado[indice--] = celda;
+  return resultado;
 }
