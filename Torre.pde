@@ -1,10 +1,11 @@
 // Torreta automatica: dispara al zombie mas cercano dentro de su alcance. Se gasta con el tiempo.
 final int COSTO_TORRE = 100;
+final float ALCANCE_TORRETA = 220;
 final float DIST_TORRETAS = 90;    // distancia minima entre torretas
 final int DESGASTE_FRAMES = 40;    // pierde 1 de vida cada tantos frames (~100 s de vida sin ataques)
 
 class Torre extends Entidad {
-  float alcance = 220;
+  float alcance = ALCANCE_TORRETA;
   int desgaste = 0;
 
   Torre(float x, float y) { super(x, y, 14, 150, 0, 400); }
