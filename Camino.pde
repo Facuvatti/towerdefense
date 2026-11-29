@@ -223,6 +223,37 @@ boolean celdaEsObjetivo(int indice, Zombie zombie, Entidad objetivo) {
   return PVector.dist(centro, objetivo.pos) <= alcance;
 }
 
+// Comprueba el segmento real contra los bloques cuadrados de la grilla.
+// Si no hay un bloque en el trayecto, no hace falta desviar al zombie con A*.
+boolean trayectoDirectoLibre(PVector origen, PVector destino, float radio) {
+  float distancia = PVector.dist(origen, destino);
+  int muestras = max(1, ceil(distancia / (CELDA * 0.5)));
+  int rango = ceil(radio / CELDA) + 1;
+  float radio2 = radio * radio;
+
+  for (int i = 1; i <= muestras; i++) {
+    float t = i / (float) muestras;
+    float px = lerp(origen.x, destino.x, t);
+    float py = lerp(origen.y, destino.y, t);
+    int columna = floor(px / CELDA);
+    int fila = floor(py / CELDA);
+
+    for (int y = max(0, fila - rango); y <= min(filas - 1, fila + rango); y++) {
+      for (int x = max(0, columna - rango); x <= min(cols - 1, columna + rango); x++) {
+        Barrera b = obtenerBarreraEnCelda(x, y);
+        if (b == null || !b.solida()) continue;
+
+        float qx = constrain(px, b.minX, b.maxX);
+        float qy = constrain(py, b.minY, b.maxY);
+        float dx = px - qx;
+        float dy = py - qy;
+        if (dx * dx + dy * dy < radio2) return false;
+      }
+    }
+  }
+  return true;
+}
+
 int heuristicaRuta(int desde, int hasta, float radioObjetivo) {
   int x1 = desde % cols, y1 = desde / cols;
   int x2 = hasta % cols, y2 = hasta / cols;
