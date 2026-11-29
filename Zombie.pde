@@ -125,11 +125,27 @@ class Zombie extends Entidad {
       else deseo = directo.copy();
     }
 
-    acc.add(PVector.mult(deseo, acel));
+    // Steering: corrige la velocidad actual hacia el objetivo, no agrega
+    // aceleracion ciega que hace que los zombies se pasen de largo al girar.
+    PVector velocidadDeseada = PVector.mult(deseo, velMax);
+    PVector persecucion = PVector.sub(velocidadDeseada, vel);
+    persecucion.limit(acel);
+    acc.add(persecucion);
+
+    // La separacion evita que se amontonen, pero nunca puede dominar la persecucion.
+    PVector separacion = new PVector();
     for (Zombie o : zombies) if (o != this) {
-      PVector e = PVector.sub(pos, o.pos); float m = e.mag();
-      if (m > 0 && m < radio + o.radio) acc.add(e.setMag(0.25));
+      PVector e = PVector.sub(pos, o.pos);
+      float m = e.mag();
+      float distanciaMinima = radio + o.radio;
+      if (m > 0 && m < distanciaMinima) {
+        float solape = (distanciaMinima - m) / distanciaMinima;
+        separacion.add(e.mult(solape));
+      }
     }
+    separacion.limit(acel * 0.35);
+    acc.add(separacion);
+
     super.actualizar();
     if (vel.magSq() > 0.04) angulo = vel.heading();
 
