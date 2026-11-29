@@ -53,6 +53,7 @@ String motivoTorreta(float x, float y) {
   if (torre != null && dist(x, y, torre.pos.x, torre.pos.y) < torre.radio + 26) return "Muy cerca de la torre";
   for (Torre t : torres) if (dist(x, y, t.pos.x, t.pos.y) < DIST_TORRETAS) return "Muy cerca de otra torreta";
   PVector p = new PVector(x, y);
-  for (Barrera b : barreras) if (b.solida() && b.distancia(p) < 14 + HUECO + GROSOR_BARRERA/2) return "Muy cerca de una barrera";
+  // distancia(p) ya mide desde el borde del bloque de 8x8: no se suma grosor.
+  for (Barrera b : barreras) if (b.solida() && b.distancia(p) < 14 + HUECO) return "Muy cerca de una barrera";
   return null;
 }
