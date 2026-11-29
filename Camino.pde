@@ -140,7 +140,8 @@ PVector centroDeCelda(int indice) {
 int buscarInicioRuta(PVector posicion, float radio) {
   int centroX = constrain(floor(posicion.x / CELDA), 0, cols - 1);
   int centroY = constrain(floor(posicion.y / CELDA), 0, filas - 1);
-  int maxRango = max(cols, filas);
+  int maxRango = max(max(centroX, cols - 1 - centroX),
+                     max(centroY, filas - 1 - centroY)) + 1;
 
   for (int rango = 0; rango < maxRango; rango++) {
     int mejor = -1;
@@ -292,7 +293,7 @@ int[] calcularRutaAStar(Zombie zombie, Entidad objetivo) {
       costo[vecino] = nuevoCosto;
       padre[vecino] = actual;
       int prioridad = nuevoCosto +
-        heuristicaRuta(vecino, destinoAprox, zombie.radio + objetivo.radio);
+        heuristicaRuta(vecino, destinoAprox, zombie.radio + objetivo.radio + CELDA * 0.72);
       abiertos.add(new NodoAStar(vecino, nuevoCosto, prioridad));
     }
   }
