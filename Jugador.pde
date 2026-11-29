@@ -87,8 +87,16 @@ class Jugador extends Entidad {
     apuntado.normalize();
     super.actualizar();
     if (enTorre) { pos.set(torre.pos); return; }
-    if (!estaSaltando())
-      for (Barrera b : barreras) b.empujar(this);              // durante el salto atraviesa los bloques
+    if (!estaSaltando()) {
+      int celdaX = floor(pos.x / (float) CELDA);
+      int celdaY = floor(pos.y / (float) CELDA);
+      int rango = ceil(radio / CELDA) + 1;
+      for (int fy = max(0, celdaY-rango); fy <= min(filas-1, celdaY+rango); fy++)
+        for (int cx = max(0, celdaX-rango); cx <= min(cols-1, celdaX+rango); cx++) {
+          Barrera b = obtenerBarreraEnCelda(cx, fy);
+          if (b != null) b.empujar(this);
+        }
+    }
     if (torre != null && colision(torre)) separarDe(torre);
     for (Torre t : torres) if (colision(t)) separarDe(t);
     pos.x = constrain(pos.x, radio, width - radio); pos.y = constrain(pos.y, radio + 46, height - radio);   // el borde va ultimo
