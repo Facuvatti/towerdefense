@@ -43,6 +43,8 @@ El cursor apunta el arma.
 Desde la ubicación del jugador hacia el mouse es la dirección y sentido en el que van a ir las balas que salgan de su arma.
 Con `E` (configurable) el jugador se sube o se baja de la torre central, estando cerca de ella. Hay un cooldown entre subir y bajar.
 Con `B` (configurable) entra o sale del modo construcción: arrastrando el click izquierdo dibuja barreras en vez de disparar.
+Con `ESPACIO` (configurable) salta las barreras durante un breve tiempo sin reducir la velocidad del jugador.
+Con `T` (configurable) activa o desactiva la vista permanente del alcance y la posición de la torreta sobre el cursor. Al hacer click derecho, esa previsualización también aparece brevemente con una animación; si la posición no es válida, muestra el motivo.
 Estando arriba de la torre, con `Q` (configurable) abre la tienda. Con las teclas `1` a `9` cambia entre las armas compradas.
 
 ## Assets
@@ -211,6 +213,7 @@ Hereda todos los atributos de `Entidad` (vida 600).
 - `alternarTorre()`: sube o baja respetando el cooldown (`cooldownTorre`, 700 ms). Solo sube si está cerca de la torre y la torre sigue en pie.
 - `subir()` / `bajar()`: al bajar sale hacia donde apunta el mouse.
 - `cargaTorre()`: progreso del cooldown (0 a 1), se dibuja como un arco alrededor del jugador.
+- `saltar()`: inicia el salto del jugador. Durante 360 ms atraviesa bloques de barrera sin alterar su velocidad normal; se dibuja una elevación visual y una sombra en el suelo.
 
 ### Drop
 
@@ -257,7 +260,7 @@ Campo de flujo: una grilla de celdas de 8 px donde cada celda guarda cuántos pa
 
 ### Torretas (`Torre.pde`)
 
-Se compran con click derecho ($100). Tiene que haber al menos 90 px entre torretas, y no se pueden poner pegadas a la torre ni a una barrera. El jugador y los zombies chocan con ellas. Se deterioran con el tiempo (1 de vida cada 40 frames, unos 100 segundos) además del daño de los zombies, y se ven cada vez más gastadas.
+Se compran con click derecho ($100). Tiene que haber al menos 90 px entre torretas, y no se pueden poner pegadas a la torre ni a una barrera. El círculo de alcance (440 px de diámetro) y el bloque de colocación se animan al intentar construir; si el lugar no cumple los márgenes, se muestra la causa. Con `T` (configurable) se puede dejar esa vista visible constantemente sobre el cursor. La grilla del modo barrera se dibuja desde una imagen precalculada y las celdas ocupadas se consultan en una matriz para evitar trabajo repetido por frame. El jugador y los zombies chocan con ellas. Se deterioran con el tiempo (1 de vida cada 40 frames, unos 100 segundos) además del daño de los zombies, y se ven cada vez más gastadas.
 
 ### Jefe
 
