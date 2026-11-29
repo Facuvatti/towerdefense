@@ -18,10 +18,8 @@ class Zombie extends Entidad {
   boolean puedeSaltar = false;
   boolean volador = false;
   int inicioSaltoMs = -1, finSaltoMs = -1, duracionSaltoActualMs = TIEMPO_SALTO_BARRERA;
-  Barrera barreraDecision = null;
-  Entidad objetivoDecision = null;
-  boolean decisionSaltar = false, decisionRomper = false;
-  int proximaDecisionBarreraMs = 0;
+  CaminoZombie camino = new CaminoZombie();
+  Entidad objetivoRuta = null;
 
   Zombie(float x, float y, int tipo) {
     super(x, y, Z_RADIO[tipo], Z_VIDA[tipo], Z_DANO[tipo], Z_COOLDOWN[tipo]);
@@ -46,12 +44,37 @@ class Zombie extends Entidad {
     volador = def.getBoolean("volador", false);
   }
 
+  // Cada zombie mantiene su objetivo. Solo cambia si deja de existir
+  // o si otro objetivo disponible queda realmente mas cerca.
   Entidad objetivo() {
-    Entidad m = null; float md = Float.MAX_VALUE;
-    if (!jugador.enTorre) { m = jugador; md = PVector.dist(pos, jugador.pos); }
-    if (torre != null) { float d = PVector.dist(pos, torre.pos); if (d < md) { md = d; m = torre; } }
-    for (Torre t : torres) { float d = PVector.dist(pos, t.pos); if (d < md) { md = d; m = t; } }
-    return m != null ? m : jugador;
+    Entidad mejor = null;
+    float menorDistancia = Float.MAX_VALUE;
+
+    if (!jugador.enTorre) {
+      mejor = jugador;
+      menorDistancia = distanciaSuperficie(jugador);
+    }
+    if (torre != null) {
+      float d = distanciaSuperficie(torre);
+      if (d < menorDistancia) { menorDistancia = d; mejor = torre; }
+    }
+    for (Torre t : torres) {
+      float d = distanciaSuperficie(t);
+      if (d < menorDistancia) { menorDistancia = d; mejor = t; }
+    }
+    return mejor != null ? mejor : jugador;
+  }
+
+  float distanciaSuperficie(Entidad e) {
+    if (e == null) return Float.MAX_VALUE;
+    return max(0, PVector.dist(pos, e.pos) - radio - e.radio);
+  }
+
+  boolean objetivoDisponible(Entidad e) {
+    if (e == jugador) return !jugador.enTorre || torre == null;
+    if (e == torre) return torre != null;
+    for (Torre t : torres) if (t == e) return true;
+    return false;
   }
 
   boolean estaSaltando() {
@@ -83,66 +106,30 @@ class Zombie extends Entidad {
     return max(1, round(radio));
   }
 
-  void actualizarDecisionBarrera(Entidad obj) {
-    objetivoDecision = obj;
-    proximaDecisionBarreraMs = millis() + 120;
-    barreraDecision = null;
-    decisionSaltar = false;
-    decisionRomper = false;
-    if (volador || estaSaltando()) return;
-
-    PVector vectorDirecto = PVector.sub(obj.pos, pos);
-    float distanciaDirecta = vectorDirecto.mag();
-    if (distanciaDirecta <= 0.001) return;
-
-    Barrera candidata = barreraEnLinea(pos, obj.pos, radio + CELDA * 0.8);
-    if (candidata == null) return;
-
-    float velocidad = max(0.1, velMax);
-    float tiempoDirecto = distanciaDirecta / (velocidad * 60.0);
-    PVector ruta = direccionCampo(pos);
-    int pasos = pasosCampo(pos);
-    float tiempoRodeo = pasos < 0 || (pasos > 0 && ruta == null)
-      ? Float.POSITIVE_INFINITY
-      : max(tiempoDirecto, pasos * CELDA / (velocidad * 60.0));
-    float golpesNecesarios = ceil(candidata.vida / (float) danoBarrera());
-    float esperaPrimerGolpe = max(0, cooldown - (millis() - ultimoAtaque)) / 1000.0;
-    float tiempoRomper = tiempoDirecto + esperaPrimerGolpe
-      + max(0, golpesNecesarios - 1) * max(1, cooldown) / 1000.0;
-    float tiempoSaltar = tiempoDirecto + duracionSaltoMs() / 1000.0;
-
-    // Decide una vez cada 120 ms: evita recalcular todos los bloques en cada frame.
-    if (puedeSaltar && tiempoSaltar < tiempoRodeo && tiempoSaltar <= tiempoRomper) {
-      barreraDecision = candidata;
-      decisionSaltar = true;
-    } else if (tiempoRomper < tiempoRodeo) {
-      barreraDecision = candidata;
-      decisionRomper = true;
-    }
-  }
-
   void actualizar() {
-    Entidad obj = objetivo();
-    PVector vectorDirecto = PVector.sub(obj.pos, pos);
-    float distanciaDirecta = vectorDirecto.mag();
-    PVector directo = vectorDirecto.copy();
-    if (directo.magSq() > 0) directo.normalize();
+    Entidad candidato = objetivo();
+    boolean cambioObjetivo = objetivoRuta == null || !objetivoDisponible(objetivoRuta);
+
+    if (!cambioObjetivo && candidato != objetivoRuta &&
+        distanciaSuperficie(candidato) < distanciaSuperficie(objetivoRuta)) {
+      cambioObjetivo = true;
+    }
+    if (cambioObjetivo) objetivoRuta = candidato;
+
+    // La ruta se recalcula por zombie, solo ante dos eventos:
+    // destruccion de una barrera o aparicion de un objetivo mas cercano.
+    if (!volador && (cambioObjetivo || camino.revision != revisionMapaBarrera))
+      camino.recalcular(this, objetivoRuta);
+
+    PVector directo = PVector.sub(objetivoRuta.pos, pos);
+    if (directo.magSq() > 0.001) directo.normalize();
 
     boolean enSalto = estaSaltando();
-    if (!volador && !enSalto &&
-        (obj != objetivoDecision || millis() >= proximaDecisionBarreraMs ||
-         (barreraDecision != null && !barreraDecision.solida()))) {
-      actualizarDecisionBarrera(obj);
-    }
-
     PVector deseo = directo.copy();
-    PVector ruta = direccionCampo(pos);
     if (!volador && !enSalto) {
-      if (barreraDecision != null && (decisionSaltar || decisionRomper)) deseo = directo;
-      else if (ruta != null) deseo = ruta;
-    } else {
-      // Los voladores y quienes ya están en el aire siguen una trayectoria directa.
-      deseo = directo;
+      deseo = camino.direccion(this, objetivoRuta);
+      if (deseo.magSq() > 0.001) deseo.normalize();
+      else deseo = directo.copy();
     }
 
     acc.add(PVector.mult(deseo, acel));
@@ -153,7 +140,8 @@ class Zombie extends Entidad {
     super.actualizar();
     if (vel.magSq() > 0.04) angulo = vel.heading();
 
-    // Consulta solo las celdas alrededor del zombie, no la lista completa de bloques.
+    // Las barreras nuevas no fuerzan un cambio periodico de ruta:
+    // si bloquean el trayecto actual, el zombie las salta o las destruye.
     if (!volador && !estaSaltando()) {
       int celdaX = floor(pos.x / (float) CELDA);
       int celdaY = floor(pos.y / (float) CELDA);
@@ -162,13 +150,12 @@ class Zombie extends Entidad {
         for (int cx = max(0, celdaX-rango); cx <= min(cols-1, celdaX+rango); cx++) {
           Barrera b = obtenerBarreraEnCelda(cx, fy);
           if (b == null || !b.empujar(this)) continue;
-          if (b != barreraDecision) continue;
 
-          if (decisionSaltar && puedeSaltar) {
+          if (puedeSaltar) {
             iniciarSalto();
             break;
           }
-          if (decisionRomper && puedeAtacar()) {
+          if (puedeAtacar()) {
             ultimoAtaque = millis();
             b.herir(danoBarrera());
             astillas(new PVector(b.cx, b.cy));
