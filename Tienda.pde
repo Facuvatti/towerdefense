@@ -56,7 +56,9 @@ class ItemTienda {
   }
 
   void comprar() {
-    monedas -= precio(); materiales -= precioMateriales();
+    int precioPagado = precio();
+    monedas -= precioPagado; materiales -= precioMateriales();
+    registrarGasto(precioPagado, width/2, height/2);
     if (tipo == T_ARMA) {
       if (!jugador.armas.contains(arma)) jugador.armas.add(arma);
       jugador.equipar(jugador.armas.indexOf(arma));
@@ -116,8 +118,10 @@ class Tienda {
     ItemTienda it = items.get(i);
     if (!it.disponible()) return;
     if (!it.alcanza()) { mensaje = it.precioMateriales() > materiales ? "Faltan materiales" : "Falta plata"; mensajeT = 90; return; }
+    int precioPagado = it.precio();
     it.comprar();
-    mensaje = it.tipo == T_ARMA ? it.arma.nombre + " equipada" : "Comprado"; mensajeT = 60;
+    mensaje = it.tipo == T_ARMA ? it.arma.nombre + " equipada" : "-$" + precioPagado + "  |  Compra realizada";
+    mensajeT = 60;
   }
 
   void mostrar() {
@@ -138,7 +142,7 @@ class Tienda {
       texto(it.nombre(), px + 26, y + 13, 15, it.disponible() ? color(240) : color(130), LEFT);
       texto(it.detalle(), px + 26, y + 29, 11, color(160), LEFT);
       color cb = !it.disponible() ? color(110) : (activo ? color(120, 240, 130) : color(230, 90, 80));
-      texto(it.boton(), px + pw - 26, y + 20, 15, cb, RIGHT);
+      texto(it.boton(), px + pw - 26, y + 20, 14, cb, RIGHT);
     }
     String pie = mensajeT > 0 ? mensaje : Character.toUpperCase(jugador.controles.get("tienda")) + ": cerrar   |   1-" + jugador.armas.size() + ": cambiar arma";
     texto(pie, width/2, py + ph - 22, 13, mensajeT > 0 ? color(255, 220, 80) : color(170), CENTER);
