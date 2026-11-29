@@ -71,7 +71,15 @@ class ItemTienda {
 
 class Tienda {
   ArrayList<ItemTienda> items = new ArrayList<ItemTienda>();
-  float px = 180, py = 80, pw = 600, alto = 42;   // panel y alto de cada fila
+  float px, py, pw, alto;   // geometria del panel, adaptada a la resolucion
+
+  void acomodar() {
+    pw = min(600, width * 0.82);
+    alto = min(42, (height - 150.0) / (items.size() + 2));
+    float ph = 70 + items.size() * alto + 40;
+    px = (width - pw) / 2;
+    py = max(55, (height - ph) / 2);
+  }
   String mensaje = ""; int mensajeT = 0;
 
   Tienda() {
@@ -96,6 +104,7 @@ class Tienda {
   float filaY(int i) { return py + 70 + i * alto; }
 
   int filaBajoMouse() {
+    acomodar();
     for (int i = 0; i < items.size(); i++)
       if (mouseX > px + 12 && mouseX < px + pw - 12 && mouseY > filaY(i) && mouseY < filaY(i) + alto - 6) return i;
     return -1;
@@ -112,6 +121,7 @@ class Tienda {
   }
 
   void mostrar() {
+    acomodar();
     float ph = 70 + items.size() * alto + 40;
     rectMode(CORNER); noStroke();
     fill(0, 140); rect(0, 46, width, height - 46);
