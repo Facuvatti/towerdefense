@@ -101,14 +101,17 @@ class Zombie extends Entidad {
   }
 
   void actualizar() {
-    // Esta busqueda se ejecuta en todos los frames: jugador, torre central y torretas.
+    // La seleccion del objetivo se hace en TODOS los frames.
     Entidad candidato = objetivoMasCercano();
     boolean cambioObjetivo = candidato != objetivoRuta;
     if (cambioObjetivo) objetivoRuta = candidato;
 
-    // Al cambiar el objetivo mas cercano o destruirse un bloque, se conserva el resto
-    // de la ruta y solo se reemplaza la ruta afectada de este zombie.
-    if (!volador && (cambioObjetivo || camino.revision != revisionMapaBarrera))
+    // Como el jugador puede moverse, la ruta tambien sigue la celda actual
+    // del objetivo. Se recalcula al cambiar objetivo, celda de destino o mapa.
+    int celdaObjetivoActual = celdaDePosicion(candidato.pos);
+    boolean cambioCeldaObjetivo = celdaObjetivoActual != camino.celdaObjetivo;
+    boolean cambioMapa = camino.revision != revisionMapaBarrera;
+    if (!volador && (cambioObjetivo || cambioCeldaObjetivo || cambioMapa))
       camino.recalcular(this, objetivoRuta);
 
     PVector directo = PVector.sub(objetivoRuta.pos, pos);
