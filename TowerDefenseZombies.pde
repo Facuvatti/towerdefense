@@ -79,6 +79,7 @@ void actualizarJuego() {
   else if (mousePressed && mouseButton == LEFT) jugador.disparar();
   for (Barrera b : barreras) b.actualizar();   // descuenta el flash de golpe
   for (Zombie z : zombies) z.actualizar();
+  resolverSolapamientoZombies();
   for (Bala b : balas) b.actualizar();
   for (Torre t : torres) t.actualizar();
   if (torre != null) torre.actualizar();
