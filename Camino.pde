@@ -39,8 +39,11 @@ class CaminoZombie {
     objetivo = nuevoObjetivo;
     revision = revisionMapaBarrera;
     celdaObjetivo = nuevoObjetivo == null ? -1 : celdaDePosicion(nuevoObjetivo.pos);
-    // Sin obstaculos no hace falta A*: el seguimiento directo responde en el mismo frame.
-    celdas = zombie.volador || nuevoObjetivo == null || !hayBarreras()
+    // Si el trayecto esta libre, perseguir la posicion real del objetivo sin waypoints.
+    // A* se reserva para los zombies a los que una barrera les corta el paso.
+    boolean necesitaRodeo = nuevoObjetivo != null && hayBarreras() &&
+      !trayectoDirectoLibre(zombie.pos, nuevoObjetivo.pos, zombie.radio);
+    celdas = zombie.volador || !necesitaRodeo
       ? new int[0]
       : calcularRutaAStar(zombie, nuevoObjetivo);
     int celdaActual = celdaDePosicion(zombie.pos);
