@@ -244,6 +244,7 @@ class BaseDatos {
       o.setFloat("ax",z.acc.x); o.setFloat("ay",z.acc.y); o.setFloat("radio",z.radio); o.setFloat("velMax",z.velMax);
       o.setInt("vida",z.vida); o.setInt("vidaMax",z.vidaMax); o.setInt("dano",z.dano); o.setInt("cooldown",z.cooldown);
       o.setInt("tipo",z.tipo); o.setInt("puntos",z.puntos); o.setInt("botin",z.botin);
+      o.setBoolean("puedeSaltar",z.puedeSaltar); o.setBoolean("volador",z.volador);
       o.setInt("ataqueHaceMs",max(0,millis()-z.ultimoAtaque)); o.setString("creacionId",z.creacionId);
       zs.append(o);
     }
@@ -356,6 +357,8 @@ class BaseDatos {
       z.velMax=o.getFloat("velMax",z.velMax); z.vidaMax=o.getInt("vidaMax",z.vidaMax); z.vida=o.getInt("vida",z.vidaMax);
       z.dano=o.getInt("dano",z.dano); z.cooldown=o.getInt("cooldown",z.cooldown);
       z.puntos=o.getInt("puntos",z.puntos); z.botin=o.getInt("botin",z.botin);
+      z.puedeSaltar=o.getBoolean("puedeSaltar",z.puedeSaltar);
+      z.volador=o.getBoolean("volador",z.volador);
       z.ultimoAtaque=millis()-o.getInt("ataqueHaceMs",100000); zombies.add(z);
     }
 
@@ -427,13 +430,13 @@ void abrirEditor() {
   if(tipoCreacion.equals("ARMA"))
     atributosCreacion=new float[]{25,11,90,140,1,0.05,0,0.6,16};
   else
-    atributosCreacion=new float[]{70,1.2,12,10,800,10,10,0.24};
+    atributosCreacion=new float[]{70,1.2,12,10,800,10,10,0.24,0,0};
 }
 
 String[] etiquetasCreacion() {
   return tipoCreacion.equals("ARMA")
     ? new String[]{"Daño","Vel. proyectil","Alcance","Cadencia ms","Proyectiles","Dispersión","Perfora","Retroceso","Largo arma"}
-    : new String[]{"Vida","Velocidad","Radio / tamaño","Daño contacto","Cadencia ms","Puntos","Botín","Aceleración"};
+    : new String[]{"Vida","Velocidad","Radio / tamaño","Daño contacto","Cadencia ms","Puntos","Botín","Aceleración","Saltar barreras","Volador"};
 }
 
 float pasoAtributo(int i) {
@@ -448,6 +451,7 @@ float pasoAtributo(int i) {
     if(i==2) return 1;
     if(i==4) return 25;
     if(i==7) return 0.02;
+    if(i==8 || i==9) return 1;
   }
   return 1;
 }
@@ -460,8 +464,8 @@ void modificarAtributo(int i,int direccion) {
     float[] maximos={500,40,600,3000,12,1.5,10,10,50};
     atributosCreacion[i]=constrain(v,minimos[i],maximos[i]);
   } else {
-    float[] minimos={1,0.2,4,1,100,0,0,0.02};
-    float[] maximos={5000,6,40,500,5000,10000,10000,3};
+    float[] minimos={1,0.2,4,1,100,0,0,0.02,0,0};
+    float[] maximos={5000,6,40,500,5000,10000,10000,3,1,1};
     atributosCreacion[i]=constrain(v,minimos[i],maximos[i]);
   }
 }
@@ -471,7 +475,7 @@ void dibujarEditor() {
   fill(230); textAlign(CENTER,CENTER); textSize(28); text("TALLER DE CREACIONES",width/2,42);
   textSize(15); fill(190);
   text("Tipo: "+tipoCreacion+"   |   TAB: cambiar tipo",width/2,80);
-  noStroke(); fill(35,44,43); rect(25,112,225,390,8);
+  noStroke(); fill(35,44,43); rect(25,112,225,420,8);
   fill(230); textAlign(LEFT,CENTER); textSize(16); text("Nombre",45,137);
   fill(255,220,130); text(nombreCreacion+"_",45,160);
   textSize(13); fill(185); text("ATRIBUTOS",45,190);
@@ -482,10 +486,14 @@ void dibujarEditor() {
     noStroke(); fill(sel?color(76,83,54):color(43,51,48)); rect(38,y-11,199,24,4);
     fill(sel?color(255,225,120):color(205)); textAlign(LEFT,CENTER); textSize(12);
     text((i+1)+". "+labels[i],45,y);
-    textAlign(RIGHT,CENTER); fill(255); text(nf(atributosCreacion[i],0,2),205,y);
+    textAlign(RIGHT,CENTER); fill(255);
+    String valor = tipoCreacion.equals("ZOMBIE") && i>=8
+      ? (atributosCreacion[i]>=0.5 ? "SI" : "NO")
+      : nf(atributosCreacion[i],0,2);
+    text(valor,205,y);
   }
   fill(165); textAlign(LEFT,CENTER); textSize(11);
-  text("↑/↓ | clic izq.: + | clic der.: -",38,476);
+  text("↑/↓ | clic izq.: + | clic der.: -",38,490);
   fill(35,44,43); stroke(100,125,100); rect(EDITOR_X,EDITOR_Y,EDITOR_W,EDITOR_H);
   stroke(55,72,62); strokeWeight(1);
   for(int x=0;x<=EDITOR_W;x+=20) line(EDITOR_X+x,EDITOR_Y,EDITOR_X+x,EDITOR_Y+EDITOR_H);
@@ -542,6 +550,8 @@ void guardarCreacionActual() {
     c.setInt("puntos",round(atributosCreacion[5]));
     c.setInt("botin",round(atributosCreacion[6]));
     c.setFloat("aceleracion",atributosCreacion[7]);
+    c.setBoolean("puedeSaltar",atributosCreacion[8]>=0.5);
+    c.setBoolean("volador",atributosCreacion[9]>=0.5);
   }
   c.setInt("tinte",tipoCreacion.equals("ARMA")?color(255,205,95):color(130,205,115));
   JSONArray saved=new JSONArray();
