@@ -7,6 +7,8 @@ class Jugador extends Entidad {
   ArrayList<Arma> armas = new ArrayList<Arma>();   // armas compradas
   Arma arma;                                       // arma equipada
   int cooldownTorre = 700, ultimoCambioTorre = -10000;   // cooldown para subir/bajar (ms)
+  final int DURACION_SALTO = 360;
+  int inicioSaltoMs = -1, finSaltoMs = -1;
 
   Jugador(float x, float y) {
     super(x, y, 11, 100, 0, 140);
@@ -14,6 +16,7 @@ class Jugador extends Entidad {
     controles.put("arriba", 'w'); controles.put("abajo", 's');
     controles.put("izquierda", 'a'); controles.put("derecha", 'd');
     controles.put("torre", 'e'); controles.put("tienda", 'q'); controles.put("barrera", 'b');
+    controles.put("saltar", ' '); controles.put("alcance", 't');
     armas.add(catalogo.get(0)); equipar(0);
   }
 
@@ -27,6 +30,21 @@ class Jugador extends Entidad {
     enTorre = false; ultimoCambioTorre = -10000;
     municion = 60; sinBalasT = 0;
     armas.clear(); armas.add(catalogo.get(0)); equipar(0);
+  }
+
+  // --- Salto sobre barreras ---
+  boolean estaSaltando() { return finSaltoMs > millis(); }
+
+  void saltar() {
+    if (enTorre || estaSaltando()) return;
+    inicioSaltoMs = millis();
+    finSaltoMs = inicioSaltoMs + DURACION_SALTO;
+  }
+
+  float alturaSalto() {
+    if (!estaSaltando()) return 0;
+    float progreso = constrain((millis() - inicioSaltoMs) / (float) DURACION_SALTO, 0, 1);
+    return sin(progreso * PI) * radio * 1.7;
   }
 
   // --- Subir y bajar de la torre central ---
@@ -68,7 +86,8 @@ class Jugador extends Entidad {
     apuntado.normalize();
     super.actualizar();
     if (enTorre) { pos.set(torre.pos); return; }
-    for (Barrera b : barreras) b.empujar(this);                // obstaculos: barreras, torre y torretas
+    if (!estaSaltando())
+      for (Barrera b : barreras) b.empujar(this);              // durante el salto atraviesa los bloques
     if (torre != null && colision(torre)) separarDe(torre);
     for (Torre t : torres) if (colision(t)) separarDe(t);
     pos.x = constrain(pos.x, radio, width - radio); pos.y = constrain(pos.y, radio + 46, height - radio);   // el borde va ultimo
@@ -92,9 +111,11 @@ class Jugador extends Entidad {
       arc(pos.x, pos.y, radio*3.4, radio*3.4, -HALF_PI, -HALF_PI + TWO_PI*cargaTorre());
       noStroke(); strokeWeight(1);
     }
+    float elevacion = alturaSalto();
     pushMatrix(); translate(pos.x, pos.y);
+    noStroke(); fill(0, 70); ellipse(0, 4, radio*2.4 * (1 - elevacion / max(1, radio*3)), radio*1.6);
+    translate(0, -elevacion);
     if (enTorre) scale(1.2);   // arriba de la torre se ve mas grande (altura)
-    noStroke(); fill(0, 70); ellipse(0, 4, radio*2.4, radio*1.6);
     rotate(angulo);
     color c = flash > 0 ? color(255) : color(60, 110, 200);
     fill(arma.c); rect(radio - 5 + arma.largo/2, 0, arma.largo, arma.perdigones > 1 ? 6 : 5);
