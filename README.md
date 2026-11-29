@@ -264,7 +264,7 @@ Se compran con click derecho ($100). Tiene que haber al menos 90 px entre torret
 
 ### Jefe
 
-Zombie tipo 3: aparece cada 5 oleadas (uno más cada vez). Mucha vida, lento, pega fuerte, rompe barreras y suelta 3 materiales.
+Zombie tipo 3: aparece cada 5 oleadas (uno más cada vez). Mucha vida, lento, pega fuerte, rompe barreras con daño proporcional a su tamaño y suelta 3 materiales.
 
 ### Tienda (`Tienda.pde`)
 
