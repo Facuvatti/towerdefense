@@ -79,7 +79,6 @@ void actualizarJuego() {
   else if (mousePressed && mouseButton == LEFT) jugador.disparar();
   for (Barrera b : barreras) b.actualizar();   // descuenta el flash de golpe
   for (Zombie z : zombies) z.actualizar();
-  resolverSolapamientoZombies();
   for (Bala b : balas) b.actualizar();
   for (Torre t : torres) t.actualizar();
   if (torre != null) torre.actualizar();
@@ -458,11 +457,7 @@ void mouseDragged() {
 }
 void mouseReleased() { if(estado==EDITOR) trazoActualEditor=null; }
 void keyPressed() {
-  // Durante la partida ESC no cambia de estado ni cierra la aplicacion: no hace nada.
-  if (key == ESC && (estado == JUEGO || estado == PAUSA || estado == TIENDA || estado == FIN)) {
-    key = 0;
-    return;
-  }
+  if (key == ESC && estado == JUEGO) {key = 0; estado = MENU;}
   boolean enter=(key==ENTER || key==RETURN); char k=Character.toLowerCase(key);
   if(estado==JUEGO && key==ESC){ key=0; estado=MENU;}
   if(estado==EDITOR) {
