@@ -132,7 +132,9 @@ class Tienda {
     fill(28, 24, 22); rect(px, py, pw, ph);
     fill(70, 58, 48); rect(px, py, pw, 4); rect(px, py + ph - 4, pw, 4);
     texto("TIENDA DE LA TORRE", width/2, py + 26, 24, color(255, 220, 80), CENTER);
-    texto("Nivel de torre " + torre.nivel + "   |   $ " + monedas + "   |   MAT " + materiales, width/2, py + 52, 13, color(200), CENTER);
+    color saldoColor = dineroFlashT > 0 ? color(255, 255, 190) : color(210);
+    texto("Nivel de torre " + torre.nivel + "   |   $ " + monedas + "   |   MAT " + materiales,
+          width/2, py + 52, 13, saldoColor, CENTER);
     int hover = filaBajoMouse();
     for (int i = 0; i < items.size(); i++) {
       ItemTienda it = items.get(i);
