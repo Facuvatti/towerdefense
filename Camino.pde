@@ -40,7 +40,7 @@ void bloquearCeldas() {
     bloqueada[i] = false;                             // empieza suponiendo que están libres
   }
 
-  float margen = GROSOR_BARRERA / 2 + MARGEN_CAMINO;  // grosor de la barrera más espacio de seguridad
+  float margen = CELDA / 2 + MARGEN_CAMINO;  // grosor de la barrera más espacio de seguridad
   PVector centroCelda = new PVector();                // punto reutilizable para medir distancias
 
   for (Barrera b : barreras) {                        // revisa cada barrera

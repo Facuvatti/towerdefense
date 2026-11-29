@@ -1,5 +1,5 @@
 // Barreras construidas como bloques individuales alineados con la grilla de navegación.
-final float GROSOR_BARRERA = CELDA;
+
 final float HUECO = 32;   // distancia de seguridad para que no se construyan junto a torres
 
 class Barrera extends Entidad {
