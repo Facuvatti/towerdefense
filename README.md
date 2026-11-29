@@ -237,8 +237,10 @@ Barrera formada por bloques cuadrados que se ajustan a la misma grilla de navega
 - **Construcción:** mantené el click izquierdo o arrastrá el mouse para colocar bloques en distintas celdas. Solo puede existir una barrera por celda; se pueden colocar bloques contiguos para formar muros.
 - **Grilla:** aparece únicamente en el modo de barrera. La vista previa marca la celda elegida y muestra el costo y la madera disponible.
 - **Ubicación:** no se pueden colocar bloques sobre la torre, las torretas, el jugador ni fuera del mapa.
-- **Zombies:** chocan con los bloques y los rodean siguiendo el campo de flujo de `Camino.pde`. Las balas pasan por encima.
-- **Jefes:** golpean los bloques que les impiden avanzar hasta romperlos. Cada bloque tiene su propia vida y muestra su deterioro.
+- **Zombies:** todos pueden romper bloques. El daño por golpe es proporcional al radio/tamaño del zombie. Si hay un camino alternativo, comparan el tiempo estimado de rodear con el de romper el bloque y eligen la opción más rápida.
+- **Saltar barreras:** es un atributo opcional del taller. El zombie puede saltar el bloque si el tiempo de salto resulta menor que rodearlo o romperlo; el salto tiene duración y animación.
+- **Volador:** es otro atributo opcional. Los voladores atraviesan las barreras por el camino directo, sin dañarlas y sin perder tiempo.
+- **Persistencia:** los atributos de salto y vuelo se guardan tanto en la creación personalizada como en el estado de las partidas.
 
 #### Métodos y funciones
 
@@ -251,7 +253,7 @@ Barrera formada por bloques cuadrados que se ajustan a la misma grilla de navega
 
 ### Camino (`Camino.pde`)
 
-Campo de flujo: una grilla de celdas de 8 px donde cada celda guarda cuántos pasos faltan hasta el objetivo más cercano (jugador, torre o torretas), calculado con un BFS desde los objetivos. Las celdas pegadas a una barrera quedan bloqueadas. Cada zombie se mueve hacia la celda vecina más cercana al objetivo, así rodea las barreras y sale de formas en U. Si no hay barreras, van derecho. Los jefes no lo usan: van derecho y rompen la barrera que les bloquee el paso.
+Campo de flujo: una grilla de celdas de 8 px donde cada celda guarda cuántos pasos faltan hasta el objetivo más cercano (jugador, torre o torretas), calculado con un BFS desde los objetivos. Las celdas pegadas a una barrera quedan bloqueadas. Los zombies usan el campo para estimar el tiempo de rodeo y lo comparan con el tiempo de romper o saltar el primer bloque que intercepta el trayecto directo. Los voladores no usan obstáculos y avanzan directamente.
 
 ### Torretas (`Torre.pde`)
 
