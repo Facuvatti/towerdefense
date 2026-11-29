@@ -40,7 +40,9 @@ class CaminoZombie {
     celdas = zombie.volador || nuevoObjetivo == null
       ? new int[0]
       : calcularRutaAStar(zombie, nuevoObjetivo);
-    siguiente = celdas.length > 1 ? 1 : celdas.length;
+    int celdaActual = celdaDePosicion(zombie.pos);
+    siguiente = celdas.length > 0 && celdaActual != celdas[0]
+      ? 0 : (celdas.length > 1 ? 1 : celdas.length);
   }
 
   PVector direccion(Zombie zombie, Entidad objetivoActual) {
@@ -133,6 +135,38 @@ PVector centroDeCelda(int indice) {
   return new PVector(x * CELDA + CELDA * 0.5, y * CELDA + CELDA * 0.5);
 }
 
+// Si un zombie aparece junto al borde o dentro de una celda no transitable,
+// se lo conecta con la celda transitable mas cercana de esta misma grilla.
+int buscarInicioRuta(PVector posicion, float radio) {
+  int centroX = constrain(floor(posicion.x / CELDA), 0, cols - 1);
+  int centroY = constrain(floor(posicion.y / CELDA), 0, filas - 1);
+  int maxRango = max(cols, filas);
+
+  for (int rango = 0; rango < maxRango; rango++) {
+    int mejor = -1;
+    float menorDistancia = Float.MAX_VALUE;
+    int xMin = max(0, centroX - rango);
+    int xMax = min(cols - 1, centroX + rango);
+    int yMin = max(0, centroY - rango);
+    int yMax = min(filas - 1, centroY + rango);
+
+    for (int y = yMin; y <= yMax; y++) {
+      for (int x = xMin; x <= xMax; x++) {
+        if (max(abs(x - centroX), abs(y - centroY)) != rango) continue;
+        int indice = y * cols + x;
+        if (!celdaTransitable(indice, radio)) continue;
+        float distancia = PVector.dist(posicion, centroDeCelda(indice));
+        if (distancia < menorDistancia) {
+          menorDistancia = distancia;
+          mejor = indice;
+        }
+      }
+    }
+    if (mejor >= 0) return mejor;
+  }
+  return celdaDePosicion(posicion);
+}
+
 // La celda mantiene exactamente el tamano y origen de la grilla de barreras.
 // La transitable depende del radio del zombie, no de un margen global arbitrario.
 boolean celdaTransitable(int indice, float radio) {
@@ -185,7 +219,7 @@ int[] calcularRutaAStar(Zombie zombie, Entidad objetivo) {
   if (cols <= 0 || filas <= 0 || objetivo == null) return new int[0];
 
   int total = cols * filas;
-  int inicio = celdaDePosicion(zombie.pos);
+  int inicio = buscarInicioRuta(zombie.pos, zombie.radio);
   int destinoAprox = celdaDePosicion(objetivo.pos);
 
   int[] padre = new int[total];
