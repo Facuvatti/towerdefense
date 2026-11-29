@@ -1,7 +1,7 @@
 // TOWER DEFENSE ZOMBIES - Facundo Vattino & Santiago Villarroel
 // Main: estados, bucle, colisiones globales, HUD y menu.
 final int MENU = 0, JUEGO = 1, PAUSA = 2, FIN = 3, TIENDA = 4, IDENTIDAD = 5, SELECCION = 6, EDITOR = 7;
-final int CENTRO_Y = 343;   // centro del area jugable (debajo del HUD)
+int CENTRO_Y;   // centro vertical del mapa, calculado segun la resolucion
 int estado = MENU;
 Jugador jugador;
 ArrayList<Zombie> zombies = new ArrayList<Zombie>();
@@ -256,14 +256,14 @@ void dibujarSelectorPartidas() {
     int primero=max(0,min(partidaSeleccionada-3,partidasDisponibles.size()-6));
     int ultimo=min(partidasDisponibles.size(),primero+6);
     for(int i=primero;i<ultimo;i++) {
-      JSONObject p=partidasDisponibles.get(i); float y=205+(i-primero)*50;
+      JSONObject p=partidasDisponibles.get(i); float y=height*0.32+(i-primero)*min(50,height*0.075);
       fill(i==partidaSeleccionada?color(70,110,65):color(35,48,40));
       rectMode(CENTER); rect(width/2,y,660,42);
       texto((i+1)+". Oleada "+p.getInt("oleada",0)+" | Puntaje "+p.getInt("puntaje",0)+
         " | $"+p.getInt("monedas",0)+" | "+p.getString("actualizada",""),width/2,y,13,color(255),CENTER);
     }
   }
-  texto("↑ / ↓ elegir | ENTER reanudar | N nueva partida | ESC menú",width/2,555,14,color(210),CENTER);
+  texto("↑ / ↓ elegir | ENTER reanudar | N nueva partida | ESC menú",width/2,height*0.88,14,color(210),CENTER);
 }
 void overlay(String t, String s) {
   rectMode(CORNER); noStroke(); fill(0, 160); rect(0, 0, width, height);
@@ -306,9 +306,9 @@ void crearFondo() {
 
 void mousePressed() {
   if(estado==MENU) {
-    if(remapIdx<0 && abs(mouseX-width/2)<130 && abs(mouseY-345)<27) {
+    if(remapIdx<0 && abs(mouseX-width/2)<130 && abs(mouseY-height*0.53)<27) {
       entradaJugador=baseDatos.jugadorActual; estado=IDENTIDAD;
-    } else if(abs(mouseX-width/2)<145 && abs(mouseY-420)<27) { tipoCreacion="ARMA"; abrirEditor(); }
+    } else if(abs(mouseX-width/2)<145 && abs(mouseY-height*0.65)<27) { tipoCreacion="ARMA"; abrirEditor(); }
     return;
   }
   if(estado==EDITOR) {
