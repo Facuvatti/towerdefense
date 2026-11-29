@@ -111,8 +111,14 @@ class Zombie extends Entidad {
     int celdaObjetivoActual = celdaDePosicion(candidato.pos);
     boolean cambioCeldaObjetivo = celdaObjetivoActual != camino.celdaObjetivo;
     boolean cambioMapa = camino.revision != revisionMapaBarrera;
-    if (!volador && (cambioObjetivo || cambioCeldaObjetivo || cambioMapa))
+    boolean recalcularPorMovimiento = cambioCeldaObjetivo && !camino.rutaParcial;
+    if (!volador && (cambioObjetivo || recalcularPorMovimiento || cambioMapa)) {
       camino.recalcular(this, objetivoRuta);
+    } else if (camino.rutaParcial && cambioCeldaObjetivo) {
+      // El objetivo puede moverse mientras el zombie avanza hacia una barrera.
+      // Actualiza su celda sin lanzar otra busqueda A* cada pocos pixeles.
+      camino.celdaObjetivo = celdaObjetivoActual;
+    }
 
     PVector directo = PVector.sub(objetivoRuta.pos, pos);
     if (directo.magSq() > 0.001) directo.normalize();
