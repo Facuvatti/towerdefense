@@ -231,25 +231,23 @@ La munición y la cura solo se recogen si al jugador le faltan, y salen con más
 
 ### Barrera (`Barrera.pde`)
 
-Muro dibujado a mano con el mouse. Es una polilínea (`ArrayList<PVector>`) con vida, que crece con su largo.
+Barrera formada por bloques cuadrados que se ajustan a la misma grilla de navegación de los zombies. Cada bloque ocupa exactamente una celda de `CELDA = 8` píxeles.
 
-- **Madera:** cada píxel dibujado gasta madera. Se empieza con 300 y se compra más en la tienda (+150 por $40).
-- **Largo máximo:** cada pedazo mide como mucho 130 px. Al llegar al límite el trazo se corta y hay que soltar el mouse para empezar otro.
-- **Hueco obligatorio:** entre una barrera y otra (y entre una barrera y la torre) tiene que quedar al menos 32 px. Así nunca se puede cerrar la torre: los zombies comunes (y los tanques, de 30 px) pasan por los huecos. Si el trazo se acerca demasiado a otra barrera, se corta ahí. En modo construcción las zonas prohibidas se ven en rojo.
-- **Zombies:** chocan con las barreras y las rodean siguiendo un campo de flujo (ver `Camino.pde`). Las balas pasan por encima.
-- **Sin encierros:** el hueco también se exige contra el propio trazo (no se puede cerrar sobre sí mismo), contra los bordes del mapa, la torre y las torretas.
-- **Jefes:** son más anchos que el hueco, así que no pasan: golpean la barrera hasta romperla. La barrera muestra su deterioro y una barra de vida.
+- **Madera:** cada bloque cuesta 8 unidades. Se empieza con 300 y se compra más en la tienda (+150 por $40).
+- **Construcción:** mantené el click izquierdo o arrastrá el mouse para colocar bloques en distintas celdas. Solo puede existir una barrera por celda; se pueden colocar bloques contiguos para formar muros.
+- **Grilla:** aparece únicamente en el modo de barrera. La vista previa marca la celda elegida y muestra el costo y la madera disponible.
+- **Ubicación:** no se pueden colocar bloques sobre la torre, las torretas, el jugador ni fuera del mapa.
+- **Zombies:** chocan con los bloques y los rodean siguiendo el campo de flujo de `Camino.pde`. Las balas pasan por encima.
+- **Jefes:** golpean los bloques que les impiden avanzar hasta romperlos. Cada bloque tiene su propia vida y muestra su deterioro.
 
-#### Metodos
+#### Métodos y funciones
 
-- `agregar(p)`: suma un punto al trazo, aumenta el largo y la vida.
-- `puntoCercano(p)` / `distancia(p)`: proyección de un punto sobre la polilínea; guarda la `tangente` del segmento más cercano.
-- `empujar(e)`: resuelve la colisión círculo-barrera empujando a la entidad afuera.
-
-#### Funciones
-
-- `construirBarrera()`: mientras se arrastra el mouse, avanza de a 8 px validando cada punto (largo, madera y huecos).
-- `motivoInvalido(p, propia)`: por qué no se puede poner un punto ahí (o `null`).
+- `Barrera(columna, fila)`: crea un bloque en una única celda de la grilla.
+- `distancia(p)`: calcula la distancia desde un punto hasta el borde del bloque.
+- `empujar(e)`: resuelve la colisión círculo-cuadrado.
+- `construirBarrera()`: coloca un bloque por cada celda nueva visitada mientras se mantiene el click izquierdo.
+- `motivoInvalido(columna, fila)`: indica por qué no se puede ocupar una celda.
+- `hayBarreraEnCelda(columna, fila)`: evita duplicados.
 
 ### Camino (`Camino.pde`)
 
