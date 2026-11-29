@@ -104,7 +104,9 @@ class Zombie extends Entidad {
           ? Float.POSITIVE_INFINITY
           : max(tiempoDirecto, pasos * CELDA / (velocidad * 60.0));
         float golpesNecesarios = ceil(candidata.vida / (float) danoBarrera());
-        float tiempoRomper = tiempoDirecto + golpesNecesarios * max(1, cooldown) / 1000.0;
+        float esperaPrimerGolpe = max(0, cooldown - (millis() - ultimoAtaque)) / 1000.0;
+        float tiempoRomper = tiempoDirecto + esperaPrimerGolpe
+          + max(0, golpesNecesarios - 1) * max(1, cooldown) / 1000.0;
         float tiempoSaltar = tiempoDirecto + duracionSaltoMs() / 1000.0;
 
         // Se compara el tiempo total estimado de cada alternativa hasta el objetivo.
