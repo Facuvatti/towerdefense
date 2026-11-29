@@ -463,6 +463,7 @@ void keyPressed() {
     return;
   }
   boolean enter=(key==ENTER || key==RETURN); char k=Character.toLowerCase(key);
+  if(estado==JUEGO && key==ESC){ key=0; estado=MENU;}
   if(estado==EDITOR) {
     if(key==CODED) {
       if(keyCode==UP) modificarAtributo(atributoSeleccionado,1);
