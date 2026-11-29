@@ -341,7 +341,7 @@ void keyPressed() {
       if(keyCode==DOWN) modificarAtributo(atributoSeleccionado,-1);
       return;
     }
-    if(key==ESC) { key=0; estado=MENU; return; }
+    if(key==ESC) { key=0; estado=MENU; }
     if(key==TAB) { tipoCreacion=tipoCreacion.equals("ARMA")?"ZOMBIE":"ARMA"; abrirEditor(); return; }
     if(key==DELETE) { trazosEditor.clear(); trazoActualEditor=null; return; }
     if(enter) { guardarCreacionActual(); return; }
