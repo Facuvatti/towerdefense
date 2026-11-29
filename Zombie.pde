@@ -44,37 +44,31 @@ class Zombie extends Entidad {
     volador = def.getBoolean("volador", false);
   }
 
-  // Cada zombie mantiene su objetivo. Solo cambia si deja de existir
-  // o si otro objetivo disponible queda realmente mas cerca.
-  Entidad objetivo() {
+  // Se evalua en cada frame cual es el objetivo mas cercano al centro del zombie.
+  // Si la identidad del objetivo cambia, se reemplaza inmediatamente su ruta.
+  Entidad objetivoMasCercano() {
     Entidad mejor = null;
     float menorDistancia = Float.MAX_VALUE;
 
     if (!jugador.enTorre) {
       mejor = jugador;
-      menorDistancia = distanciaSuperficie(jugador);
+      menorDistancia = PVector.dist(pos, jugador.pos);
     }
     if (torre != null) {
-      float d = distanciaSuperficie(torre);
-      if (d < menorDistancia) { menorDistancia = d; mejor = torre; }
+      float distancia = PVector.dist(pos, torre.pos);
+      if (distancia < menorDistancia) {
+        menorDistancia = distancia;
+        mejor = torre;
+      }
     }
     for (Torre t : torres) {
-      float d = distanciaSuperficie(t);
-      if (d < menorDistancia) { menorDistancia = d; mejor = t; }
+      float distancia = PVector.dist(pos, t.pos);
+      if (distancia < menorDistancia) {
+        menorDistancia = distancia;
+        mejor = t;
+      }
     }
     return mejor != null ? mejor : jugador;
-  }
-
-  float distanciaSuperficie(Entidad e) {
-    if (e == null) return Float.MAX_VALUE;
-    return max(0, PVector.dist(pos, e.pos) - radio - e.radio);
-  }
-
-  boolean objetivoDisponible(Entidad e) {
-    if (e == jugador) return !jugador.enTorre || torre == null;
-    if (e == torre) return torre != null;
-    for (Torre t : torres) if (t == e) return true;
-    return false;
   }
 
   boolean estaSaltando() {
@@ -107,17 +101,13 @@ class Zombie extends Entidad {
   }
 
   void actualizar() {
-    Entidad candidato = objetivo();
-    boolean cambioObjetivo = objetivoRuta == null || !objetivoDisponible(objetivoRuta);
-
-    if (!cambioObjetivo && candidato != objetivoRuta &&
-        distanciaSuperficie(candidato) < distanciaSuperficie(objetivoRuta)) {
-      cambioObjetivo = true;
-    }
+    // Esta busqueda se ejecuta en todos los frames: jugador, torre central y torretas.
+    Entidad candidato = objetivoMasCercano();
+    boolean cambioObjetivo = candidato != objetivoRuta;
     if (cambioObjetivo) objetivoRuta = candidato;
 
-    // La ruta se recalcula por zombie, solo ante dos eventos:
-    // destruccion de una barrera o aparicion de un objetivo mas cercano.
+    // Al cambiar el objetivo mas cercano o destruirse un bloque, se conserva el resto
+    // de la ruta y solo se reemplaza la ruta afectada de este zombie.
     if (!volador && (cambioObjetivo || camino.revision != revisionMapaBarrera))
       camino.recalcular(this, objetivoRuta);
 
