@@ -15,12 +15,17 @@ TorreCentral torre;   // null cuando fue destruida
 Tienda tienda;
 SistemaParticulas particulas = new SistemaParticulas();
 HashMap<Character, Boolean> teclas = new HashMap<Character, Boolean>();
-PGraphics fondo;
+PGraphics fondo, grillaBarrera;
+boolean mostrarAlcanceTorreta = false;
+int vistaTorreT = 0;
+float vistaTorreX = 0, vistaTorreY = 0;
+boolean vistaTorreValida = false;
+String motivoVistaTorre = "";
 int oleada = 0, monedas = 0, materiales = 0, puntaje = 0, cuentaAtras = 0, bannerT = 0, avisoT = 0, remapIdx = -1;
 float shake = 0;
 int gastoT = 0, gastoMonto = 0, dineroFlashT = 0;
 float gastoX = 0, gastoY = 0;
-String[] acciones = {"arriba", "abajo", "izquierda", "derecha", "torre", "tienda", "barrera"};
+String[] acciones = {"arriba", "abajo", "izquierda", "derecha", "torre", "tienda", "barrera", "saltar", "alcance"};
 BaseDatos baseDatos = new BaseDatos();
 String entradaJugador = "";
 ArrayList<JSONObject> partidasDisponibles = new ArrayList<JSONObject>();
@@ -32,6 +37,7 @@ void setup() {
   noSmooth();
   baseDatos.cargar();
   iniciarCampo();
+  crearGrillaBarrera();
   textFont(createFont("Monospaced.bold", 16));
   crearFondo();
   crearCatalogo();
@@ -98,6 +104,7 @@ void actualizarJuego() {
     Barrera b = barreras.get(i);
     if (b.murio()) {
       for (PVector p : b.puntos) astillas(p);
+      marcarBarreraEnCelda(b.columna, b.fila, false);
       barreras.remove(i); campoSucio = true;
     }
   }
@@ -161,30 +168,56 @@ void dibujarJuego() {
   for (Bala b : balas) b.mostrar();
   if (estado != FIN) jugador.mostrar();
   particulas.mostrar();
-  if (estado == JUEGO) { if (modoBarrera) previsualizarBarrera(); else previsualizarTorre(); indicadorTorre(); }
+  if (estado == JUEGO) {
+    if (modoBarrera) previsualizarBarrera();
+    else if (mostrarAlcanceTorreta || vistaTorreT > 0) previsualizarTorre();
+    indicadorTorre();
+  }
   popMatrix();
   dibujarHUD();
 }
 
+void mostrarAnimacionTorreta(float x, float y, String error) {
+  vistaTorreX = x; vistaTorreY = y;
+  vistaTorreValida = error == null;
+  motivoVistaTorre = error == null ? "" : error;
+  vistaTorreT = 24;
+}
+
 void previsualizarTorre() {
-  String err = motivoTorreta(mouseX, mouseY);
-  boolean ok = err == null;
+  boolean animando = vistaTorreT > 0;
+  boolean seguirCursor = mostrarAlcanceTorreta;
+  if (!animando && !seguirCursor) return;
+
+  float x = seguirCursor ? mouseX : vistaTorreX;
+  float y = seguirCursor ? mouseY : vistaTorreY;
+  String err = animando && !seguirCursor ? motivoVistaTorre : motivoTorreta(x, y);
+  boolean ok = animando && !seguirCursor ? vistaTorreValida : err == null;
+
+  float progreso = animando ? 1 - vistaTorreT / 24.0 : 1;
+  float escala = animando ? 0.72 + 0.28 * sin(progreso * HALF_PI) : 1;
+  int alfa = animando ? round(210 * vistaTorreT / 24.0) : 135;
+
   noFill(); stroke(255, 80, 80, 40);
   for (Torre t : torres) ellipse(t.pos.x, t.pos.y, 2 * DIST_TORRETAS, 2 * DIST_TORRETAS);
-  stroke(ok ? color(120, 255, 140, 90) : color(255, 80, 80, 90));
-  ellipse(mouseX, mouseY, 440, 440);
-  noStroke(); fill(ok ? color(120, 255, 140, 120) : color(255, 80, 80, 120));
-  rect(mouseX, mouseY, 28, 28);
+  stroke(ok ? color(120, 255, 140, alfa) : color(255, 80, 80, alfa));
+  strokeWeight(2);
+  ellipse(x, y, 2 * ALCANCE_TORRETA * escala, 2 * ALCANCE_TORRETA * escala);
+  noStroke();
+  fill(ok ? color(120, 255, 140, alfa) : color(255, 80, 80, alfa));
+  rect(x, y, 30 * escala, 30 * escala);
 
-  // El precio y el saldo acompañan al cursor: queda claro que el click derecho compra.
-  float etiquetaX = constrain(mouseX, 105, width - 105);
-  float etiquetaY = constrain(mouseY + 42, 70, height - 138);
+  // Precio y saldo visibles tanto al previsualizar como al intentar una colocación inválida.
+  float etiquetaX = constrain(x, 112, width - 112);
+  float etiquetaY = constrain(y + 42, 70, height - 138);
   rectMode(CENTER); noStroke(); fill(0, 210);
-  rect(etiquetaX, etiquetaY, 202, 27, 6);
+  rect(etiquetaX, etiquetaY, 214, 27, 6);
   texto("TORRETA  $" + COSTO_TORRE + "   |   SALDO $" + monedas,
         etiquetaX, etiquetaY, 12, ok ? color(170, 255, 180) : color(255, 150, 140), CENTER);
-  if (!ok && !err.equals("Falta plata"))
-    texto(err, mouseX, mouseY - 26, 12, color(255, 150, 130), CENTER);
+  if (!ok && err.length() > 0)
+    texto(err, x, y - 28, 12, color(255, 150, 130, alfa), CENTER);
+
+  if (animando) vistaTorreT--;
 }
 
 void indicadorTorre() {   // aviso de la tecla para subir/bajar
@@ -304,7 +337,11 @@ void dibujarMenu() {
   fill(hE?color(190,130,55):color(115,85,42)); stroke(20); rect(width/2,editorY,290,48); noStroke();
   texto("CREAR ARMAS / ZOMBIS",width/2,editorY,17,color(255),CENTER);
   String c="";
-  for(String accion:acciones) c+=accion.toUpperCase()+": "+Character.toUpperCase(jugador.controles.get(accion))+"   ";
+  for(String accion:acciones) {
+    String tecla = accion.equals("saltar") && jugador.controles.get(accion)==' '
+      ? "ESPACIO" : str(Character.toUpperCase(jugador.controles.get(accion)));
+    c+=accion.toUpperCase()+": "+tecla+"   ";
+  }
   texto(c,width/2,height*0.78,13,color(230),CENTER);
   texto(remapIdx>=0?"Presiona la tecla para "+acciones[remapIdx].toUpperCase():"R: reasignar controles | ENTER: jugar | E: editor",
     width/2,height*0.83,14,remapIdx>=0?color(255,220,80):color(170),CENTER);
@@ -395,9 +432,13 @@ void mousePressed() {
     return;
   }
   if(estado==TIENDA) { if(mouseButton==LEFT) { tienda.click(); baseDatos.guardarPartida(false); } return; }
-  if(estado==JUEGO && !modoBarrera && mouseButton==RIGHT && motivoTorreta(mouseX,mouseY)==null) {
-    monedas-=COSTO_TORRE; torres.add(new Torre(mouseX,mouseY));
-    registrarGasto(COSTO_TORRE, mouseX, mouseY);
+  if(estado==JUEGO && !modoBarrera && mouseButton==RIGHT) {
+    String error = motivoTorreta(mouseX, mouseY);
+    mostrarAnimacionTorreta(mouseX, mouseY, error);
+    if(error == null) {
+      monedas-=COSTO_TORRE; torres.add(new Torre(mouseX,mouseY));
+      registrarGasto(COSTO_TORRE, mouseX, mouseY);
+    }
   }
 }
 void mouseDragged() {
@@ -462,6 +503,9 @@ void keyPressed() {
   if(estado==FIN && enter) { estado=MENU; baseDatos.partidaActualId=""; return; }
   Boolean yaApretada=teclas.get(k); boolean nueva=yaApretada==null || !yaApretada;
   if(estado==JUEGO && k==jugador.controles.get("torre") && nueva) jugador.alternarTorre();
+  if(estado==JUEGO && k==jugador.controles.get("saltar") && nueva) jugador.saltar();
+  if(estado==JUEGO && k==jugador.controles.get("alcance") && nueva)
+    mostrarAlcanceTorreta = !mostrarAlcanceTorreta;
   if(k==jugador.controles.get("tienda") && nueva) {
     if(estado==JUEGO && jugador.enTorre) { estado=TIENDA; tienda.mensajeT=0; baseDatos.guardarPartida(false); }
     else if(estado==TIENDA) { estado=JUEGO; baseDatos.guardarPartida(false); }
