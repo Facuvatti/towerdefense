@@ -25,8 +25,8 @@ ArrayList<JSONObject> partidasDisponibles = new ArrayList<JSONObject>();
 int partidaSeleccionada = 0;
 
 void setup() {
-  size(1920,1080);
   fullScreen();
+  CENTRO_Y = height / 2;
   noSmooth();
   baseDatos.cargar();
   iniciarCampo();
@@ -188,26 +188,38 @@ void indicadorTorre() {   // aviso de la tecla para subir/bajar
 
 void dibujarHUD() {
   rectMode(CORNER); noStroke(); fill(0, 150); rect(0, 0, width, 46);
-  barra(16, 15, 140, 16, jugador.vida / (float) jugador.vidaMax, color(210, 50, 60));
-  texto("HP " + max(0, jugador.vida), 86, 23, 12, color(255), CENTER);
+  // Todos los indicadores ocupan un bloque centrado, sin depender de una resolucion fija.
+  float[] anchos = {150, 150, 105, 115, 85, 95, 150};
+  float separacion = 12, total = 0;
+  for (float a : anchos) total += a;
+  total += separacion * (anchos.length - 1);
+  float x = max(8, (width - total) / 2);
+  barra(x, 15, 140, 16, jugador.vida / (float) jugador.vidaMax, color(210, 50, 60));
+  texto("HP " + max(0, jugador.vida), x + 70, 23, 12, color(255), CENTER);
+  x += anchos[0] + separacion;
   if (torre != null) {
-    barra(170, 15, 140, 16, torre.vida / (float) torre.vidaMax, color(150, 150, 165));
-    texto("TORRE " + max(0, torre.vida), 240, 23, 12, color(255), CENTER);
-  } else texto("TORRE CAIDA", 240, 23, 12, color(230, 70, 60), CENTER);
-  texto("OLEADA " + oleada, 326, 23, 18, color(255, 220, 80), LEFT);
+    barra(x, 15, 140, 16, torre.vida / (float) torre.vidaMax, color(150, 150, 165));
+    texto("TORRE " + max(0, torre.vida), x + 70, 23, 12, color(255), CENTER);
+  } else texto("TORRE CAIDA", x + 70, 23, 12, color(230, 70, 60), CENTER);
+  x += anchos[1] + separacion;
+  texto("OLEADA " + oleada, x, 23, 18, color(255, 220, 80), LEFT);
+  x += anchos[2] + separacion;
   boolean pocas = jugador.municion < 15;
-  if (!(jugador.municion == 0 && (frameCount / 15) % 2 == 0))   // parpadea sin balas
-    texto("BALAS " + jugador.municion, 446, 23, 18, pocas ? color(255, 90, 80) : color(220, 180, 70), LEFT);
-  texto("$ " + monedas, 580, 23, 18, color(110, 240, 130), LEFT);
-  texto("MAT " + materiales, 670, 23, 18, color(150, 200, 230), LEFT);
-  texto("PUNTOS " + puntaje, width - 16, 23, 18, color(255), RIGHT);
+  if (!(jugador.municion == 0 && (frameCount / 15) % 2 == 0))
+    texto("BALAS " + jugador.municion, x, 23, 18, pocas ? color(255, 90, 80) : color(220, 180, 70), LEFT);
+  x += anchos[3] + separacion;
+  texto("$ " + monedas, x, 23, 18, color(110, 240, 130), LEFT);
+  x += anchos[4] + separacion;
+  texto("MAT " + materiales, x, 23, 18, color(150, 200, 230), LEFT);
+  x += anchos[5] + separacion;
+  texto("PUNTOS " + puntaje, x, 23, 18, color(255), LEFT);
   texto("WASD mover  |  " + Character.toUpperCase(jugador.controles.get("torre")) + " subir/bajar torre  |  "
         + (modoBarrera ? "Click izq. arrastrar: dibujar barrera" : "Click izq. disparar  |  Click der. torreta ($" + COSTO_TORRE + ")") + "  |  P pausa",
         width/2, height - 16, 12, color(210, 210, 210, 200), CENTER);
   String b = str(Character.toUpperCase(jugador.controles.get("barrera")));
   texto("ARMA: " + jugador.arma.nombre + (jugador.armas.size() > 1 ? "  [1-" + jugador.armas.size() + "]" : "")
         + "     MADERA " + round(madera) + (modoBarrera ? "  [CONSTRUYENDO - " + b + " para salir]" : "  [" + b + " barreras]"),
-        16, height - 40, 13, modoBarrera ? color(255, 220, 80) : color(230), LEFT);
+        width/2, height - 40, 13, modoBarrera ? color(255, 220, 80) : color(230), CENTER);
   if (avisoT > 0) texto("LA TORRE CAYO", width/2, height*0.42, 40, color(230, 70, 60, min(255, avisoT*4)), CENTER);
   if (bannerT > 0) {
     texto("OLEADA " + oleada, width/2, height*0.3, 56, color(255, 220, 80, min(255, bannerT*4)), CENTER);
@@ -217,40 +229,41 @@ void dibujarHUD() {
     texto("Siguiente oleada en " + ceil(cuentaAtras/60.0) + "  (+$" + 20*oleada + "  +20 balas)", width/2, height*0.3, 22, color(255), CENTER);
   rectMode(CENTER);
 }
-
 void dibujarMenu() {
   rectMode(CORNER); image(fondo,0,0); noStroke(); fill(0,175); rect(0,0,width,height);
   float p=sin(frameCount*0.06)*5;
-  texto("TOWER DEFENSE",width/2,115+p,58,color(120,220,90),CENTER);
-  texto("ZOMBIES",width/2,190-p,74,color(220,60,60),CENTER);
-  texto("Facundo Vattino & Santiago Villarroel",width/2,245,14,color(190),CENTER);
-  boolean hJ=abs(mouseX-width/2)<130 && abs(mouseY-345)<27;
+  float tituloY=height*0.18, zombieY=height*0.29, autoresY=height*0.37;
+  float jugarY=height*0.53, editorY=height*0.65;
+  texto("TOWER DEFENSE",width/2,tituloY+p,58,color(120,220,90),CENTER);
+  texto("ZOMBIES",width/2,zombieY-p,74,color(220,60,60),CENTER);
+  texto("Facundo Vattino & Santiago Villarroel",width/2,autoresY,14,color(190),CENTER);
+  boolean hJ=abs(mouseX-width/2)<130 && abs(mouseY-jugarY)<27;
   rectMode(CENTER); fill(hJ?color(90,190,80):color(50,120,55)); stroke(20); strokeWeight(3);
-  rect(width/2,345,260,54); noStroke(); texto("JUGAR",width/2,345,26,color(255),CENTER);
-  boolean hE=abs(mouseX-width/2)<145 && abs(mouseY-420)<27;
-  fill(hE?color(190,130,55):color(115,85,42)); stroke(20); rect(width/2,420,290,48); noStroke();
-  texto("CREAR ARMAS / ZOMBIS",width/2,420,17,color(255),CENTER);
+  rect(width/2,jugarY,260,54); noStroke(); texto("JUGAR",width/2,jugarY,26,color(255),CENTER);
+  boolean hE=abs(mouseX-width/2)<145 && abs(mouseY-editorY)<27;
+  fill(hE?color(190,130,55):color(115,85,42)); stroke(20); rect(width/2,editorY,290,48); noStroke();
+  texto("CREAR ARMAS / ZOMBIS",width/2,editorY,17,color(255),CENTER);
   String c="";
   for(String accion:acciones) c+=accion.toUpperCase()+": "+Character.toUpperCase(jugador.controles.get(accion))+"   ";
-  texto(c,width/2,500,13,color(230),CENTER);
+  texto(c,width/2,height*0.78,13,color(230),CENTER);
   texto(remapIdx>=0?"Presiona la tecla para "+acciones[remapIdx].toUpperCase():"R: reasignar controles | ENTER: jugar | E: editor",
-    width/2,530,14,remapIdx>=0?color(255,220,80):color(170),CENTER);
+    width/2,height*0.83,14,remapIdx>=0?color(255,220,80):color(170),CENTER);
 }
 
 void dibujarIdentidad() {
   background(13,20,18);
-  texto("¿QUIÉN ESTÁ JUGANDO?",width/2,190,38,color(150,220,120),CENTER);
-  texto("Escribí tu nombre y presioná ENTER",width/2,260,19,color(220),CENTER);
-  rectMode(CENTER); stroke(130,170,120); fill(30,45,35); rect(width/2,335,420,58); noStroke();
-  texto(entradaJugador+"_",width/2,335,25,color(255),CENTER);
-  texto("Las partidas y puntajes quedan asociados a este jugador.",width/2,410,15,color(170),CENTER);
-  texto("ESC: volver al menú",width/2,500,14,color(150),CENTER);
+  texto("¿QUIÉN ESTÁ JUGANDO?",width/2,height*0.30,38,color(150,220,120),CENTER);
+  texto("Escribí tu nombre y presioná ENTER",width/2,height*0.41,19,color(220),CENTER);
+  rectMode(CENTER); stroke(130,170,120); fill(30,45,35); rect(width/2,height*0.52,min(420,width*0.75),58); noStroke();
+  texto(entradaJugador+"_",width/2,height*0.52,25,color(255),CENTER);
+  texto("Las partidas y puntajes quedan asociados a este jugador.",width/2,height*0.64,15,color(170),CENTER);
+  texto("ESC: volver al menú",width/2,height*0.78,14,color(150),CENTER);
 }
 
 void dibujarSelectorPartidas() {
   background(13,20,18);
-  texto("HOLA, "+baseDatos.jugadorActual.toUpperCase(),width/2,90,30,color(150,220,120),CENTER);
-  texto("PARTIDAS GUARDADAS",width/2,145,22,color(235),CENTER);
+  texto("HOLA, "+baseDatos.jugadorActual.toUpperCase(),width/2,height*0.13,30,color(150,220,120),CENTER);
+  texto("PARTIDAS GUARDADAS",width/2,height*0.21,22,color(235),CENTER);
   if(partidasDisponibles.size()==0) texto("No tenés partidas pendientes.",width/2,240,19,color(190),CENTER);
   else {
     int primero=max(0,min(partidaSeleccionada-3,partidasDisponibles.size()-6));
