@@ -421,6 +421,7 @@ void keyPressed() {
     if(key==DELETE) { trazosEditor.clear(); trazoActualEditor=null; return; }
     if(enter) { guardarCreacionActual(); return; }
     if(key>='1' && key<='9' && key-'1'<atributosCreacion.length) { atributoSeleccionado=key-'1'; return; }
+    if(key=='0' && atributosCreacion.length>=10) { atributoSeleccionado=9; return; }
     if(key==BACKSPACE) { if(nombreCreacion.length()>0) nombreCreacion=nombreCreacion.substring(0,nombreCreacion.length()-1); }
     else if(key>=32 && key<=126 && nombreCreacion.length()<24) nombreCreacion+=key;
     return;
