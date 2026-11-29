@@ -85,10 +85,19 @@ boolean esperarSoltar = false;
 String avisoBarrera = "";
 int avisoBarreraT = 0;
 
+int indiceCelda(int columna, int fila) {
+  if (ocupacionBarrera == null || columna < 0 || fila < 0 || columna >= cols || fila >= filas) return -1;
+  return fila * cols + columna;
+}
+
 boolean hayBarreraEnCelda(int columna, int fila) {
-  for (Barrera b : barreras)
-    if (b.solida() && b.columna == columna && b.fila == fila) return true;
-  return false;
+  int indice = indiceCelda(columna, fila);
+  return indice >= 0 && ocupacionBarrera[indice];
+}
+
+void marcarBarreraEnCelda(int columna, int fila, boolean ocupada) {
+  int indice = indiceCelda(columna, fila);
+  if (indice >= 0) ocupacionBarrera[indice] = ocupada;
 }
 
 String motivoInvalido(int columna, int fila) {
@@ -127,17 +136,25 @@ void construirBarrera() {
   if (err != null) { avisar(err); return; }
 
   barreras.add(new Barrera(columna, fila));
+  marcarBarreraEnCelda(columna, fila, true);
   madera -= CELDA;
   campoSucio = true;
 }
 
+// La grilla se rasteriza una sola vez y después se dibuja como una imagen.
+void crearGrillaBarrera() {
+  grillaBarrera = createGraphics(width, height);
+  grillaBarrera.beginDraw();
+  grillaBarrera.clear();
+  grillaBarrera.stroke(225, 245, 220, 52);
+  grillaBarrera.strokeWeight(1);
+  for (int x = 0; x <= width; x += CELDA) grillaBarrera.line(x, 48, x, height);
+  for (int y = 48; y <= height; y += CELDA) grillaBarrera.line(0, y, width, y);
+  grillaBarrera.endDraw();
+}
+
 void dibujarGrillaBarrera() {
-  pushStyle();
-  stroke(225, 245, 220, 52);
-  strokeWeight(1);
-  for (int x = 0; x <= width; x += CELDA) line(x, 48, x, height);
-  for (int y = 48; y <= height; y += CELDA) line(0, y, width, y);
-  popStyle();
+  if (grillaBarrera != null) image(grillaBarrera, 0, 0);
 }
 
 void previsualizarBarrera() {
