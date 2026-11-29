@@ -255,7 +255,7 @@ Barrera formada por bloques cuadrados que se ajustan a la misma grilla de navega
 
 ### Camino (`Camino.pde`)
 
-La grilla de navegación usa exactamente el mismo origen, tamaño y coordenadas que la grilla de construcción de barreras (`CELDA = 8`). Cada objeto `CaminoZombie` almacena una ruta A* propia para ese enemigo; no existe un campo de distancias compartido ni una selección local de direcciones que cambie cada pocos frames. Cada zombie evalúa en todos los frames cuál es el objetivo más cercano (jugador, torre central o torretas) y cambia su ruta inmediatamente si cambia el objetivo elegido. La ruta también se recalcula al destruirse una barrera. La transitabilidad de cada celda considera el radio del zombie, y las diagonales no permiten cortar esquinas. Los voladores ignoran la grilla y avanzan directamente.
+La grilla de navegación usa exactamente el mismo origen, tamaño y coordenadas que la grilla de construcción de barreras (`CELDA = 8`). Cada objeto `CaminoZombie` almacena una ruta A* propia para ese enemigo; no existe un campo de distancias compartido. Cada zombie evalúa en todos los frames cuál es el objetivo más cercano (jugador, torre central o torretas) y cambia su ruta inmediatamente si cambia el objetivo elegido. También actualiza la ruta si el objetivo móvil pasa a otra celda o si se destruye una barrera. Si no hay una barrera bloqueando el segmento directo, persigue la posición actual del objetivo sin recorrer waypoints; A* se calcula solo cuando necesita rodear bloques. La transitabilidad de cada celda considera el radio del zombie, y las diagonales no permiten cortar esquinas. Los voladores ignoran la grilla y avanzan directamente.
 
 ### Torretas (`Torre.pde`)
 
