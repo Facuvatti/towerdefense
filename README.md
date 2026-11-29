@@ -256,7 +256,7 @@ Barrera formada por bloques cuadrados que se ajustan a la misma grilla de navega
 
 ### Camino (`Camino.pde`)
 
-Campo de flujo: una grilla de celdas de 8 px donde cada celda guarda cuántos pasos faltan hasta el objetivo más cercano (jugador, torre o torretas), calculado con un BFS desde los objetivos. Las celdas pegadas a una barrera quedan bloqueadas. Los zombies usan el campo para estimar el tiempo de rodeo y lo comparan con el tiempo de romper o saltar el primer bloque que intercepta el trayecto directo. Los voladores no usan obstáculos y avanzan directamente.
+Campo de flujo: una grilla de celdas de 8 px donde cada celda guarda cuántos pasos faltan hasta el objetivo más cercano (jugador, torre o torretas), calculado con un BFS desde los objetivos. Las celdas pegadas a una barrera quedan bloqueadas. El campo se recalcula como máximo cada seis frames, agrupando los bloques colocados mientras se arrastra el mouse. Cada zombie actualiza su decisión de rodear, romper o saltar cada 120 ms; las colisiones consultan solamente las celdas cercanas mediante referencias directas. Los voladores no usan obstáculos y avanzan directamente.
 
 ### Torretas (`Torre.pde`)
 
