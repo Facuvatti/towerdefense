@@ -1,6 +1,6 @@
-// Zombie: persigue a la entidad herible mas cercana (jugador, torre central o torretas).
-// Stats por tipo: 0 normal, 1 rapido, 2 tanque, 3 jefe
+// Zombie: persigue al objetivo y decide entre rodear, romper o saltar barreras.
 final int JEFE = 3;
+final int TIEMPO_SALTO_BARRERA = 420;   // milisegundos que cuesta cruzar una barrera saltando
 final float[] Z_RADIO   = {10, 8, 15, 22};
 final int[]   Z_VIDA    = {55, 30, 160, 700};
 final int[]   Z_DANO    = {9, 6, 18, 30};
@@ -15,6 +15,9 @@ class Zombie extends Entidad {
   color cuerpo;
   JSONObject definicion = null;
   String creacionId = "";
+  boolean puedeSaltar = false;
+  boolean volador = false;
+  int inicioSaltoMs = -1, finSaltoMs = -1;
 
   Zombie(float x, float y, int tipo) {
     super(x, y, Z_RADIO[tipo], Z_VIDA[tipo], Z_DANO[tipo], Z_COOLDOWN[tipo]);
@@ -35,36 +38,117 @@ class Zombie extends Entidad {
     puntos = def.getInt("puntos", max(10, vidaMax/2));
     botin = def.getInt("botin", max(10, vidaMax/3));
     cuerpo = def.getInt("tinte", color(130,205,115));
+    puedeSaltar = def.getBoolean("puedeSaltar", false);
+    volador = def.getBoolean("volador", false);
   }
 
   Entidad objetivo() {
     Entidad m = null; float md = Float.MAX_VALUE;
-    if (!jugador.enTorre) { m = jugador; md = PVector.dist(pos, jugador.pos); }   // arriba de la torre no lo alcanzan
+    if (!jugador.enTorre) { m = jugador; md = PVector.dist(pos, jugador.pos); }
     if (torre != null) { float d = PVector.dist(pos, torre.pos); if (d < md) { md = d; m = torre; } }
     for (Torre t : torres) { float d = PVector.dist(pos, t.pos); if (d < md) { md = d; m = t; } }
     return m != null ? m : jugador;
   }
 
+  boolean estaSaltando() {
+    return puedeSaltar && finSaltoMs > millis();
+  }
+
+  void iniciarSalto() {
+    if (estaSaltando()) return;
+    inicioSaltoMs = millis();
+    finSaltoMs = inicioSaltoMs + TIEMPO_SALTO_BARRERA;
+  }
+
+  float alturaVisual() {
+    if (volador) return radio * 0.8;
+    if (!estaSaltando()) return 0;
+    float progreso = constrain((millis() - inicioSaltoMs) / (float) TIEMPO_SALTO_BARRERA, 0, 1);
+    return sin(progreso * PI) * radio * 1.6;
+  }
+
+  // El daño crece linealmente con el radio: un zombie de doble tamaño hace el doble de daño.
+  int danoBarrera() {
+    return max(1, round(radio));
+  }
+
   void actualizar() {
     Entidad obj = objetivo();
-    PVector deseo = PVector.sub(obj.pos, pos).normalize();
-    boolean rompe = tipo == JEFE;   // el jefe va derecho y rompe lo que se le cruce
-    if (!rompe) { PVector c = direccionCampo(pos); if (c != null) deseo = c; }   // rodea las barreras por el campo de flujo
+    PVector vectorDirecto = PVector.sub(obj.pos, pos);
+    float distanciaDirecta = vectorDirecto.mag();
+    PVector directo = vectorDirecto.copy();
+    if (directo.magSq() > 0) directo.normalize();
+
+    PVector deseo = directo.copy();
+    Barrera barreraElegida = null;
+    boolean elegirSalto = false;
+    boolean elegirRotura = false;
+    boolean enSalto = estaSaltando();
+
+    if (!volador && !enSalto && distanciaDirecta > 0) {
+      Barrera candidata = barreraEnLinea(pos, obj.pos, radio + CELDA * 0.8);
+      PVector ruta = direccionCampo(pos);
+
+      if (candidata != null) {
+        float velocidad = max(0.1, velMax);
+        float tiempoDirecto = distanciaDirecta / velocidad;
+        int pasos = pasosCampo(pos);
+        float tiempoRodeo = pasos < 0
+          ? Float.POSITIVE_INFINITY
+          : max(tiempoDirecto, pasos * CELDA / velocidad);
+        float golpesNecesarios = ceil(candidata.vida / (float) danoBarrera());
+        float tiempoRomper = tiempoDirecto + golpesNecesarios * max(1, cooldown) / 1000.0;
+        float tiempoSaltar = tiempoDirecto + TIEMPO_SALTO_BARRERA / 1000.0;
+
+        // Se compara el tiempo total estimado de cada alternativa hasta el objetivo.
+        if (puedeSaltar && tiempoSaltar < tiempoRodeo && tiempoSaltar <= tiempoRomper) {
+          barreraElegida = candidata;
+          elegirSalto = true;
+          deseo = directo;
+        } else if (tiempoRomper < tiempoRodeo) {
+          barreraElegida = candidata;
+          elegirRotura = true;
+          deseo = directo;
+        } else if (ruta != null) {
+          deseo = ruta;
+        }
+      } else if (ruta != null) {
+        deseo = ruta;
+      }
+    }
+    // Un volador o un zombie que ya está saltando continúa en línea recta.
+    if (volador || enSalto) deseo = directo;
+
     acc.add(PVector.mult(deseo, acel));
-    for (Zombie o : zombies) if (o != this) {   // separacion entre zombies
+    for (Zombie o : zombies) if (o != this) {
       PVector e = PVector.sub(pos, o.pos); float m = e.mag();
       if (m > 0 && m < radio + o.radio) acc.add(e.setMag(0.25));
     }
     super.actualizar();
     if (vel.magSq() > 0.04) angulo = vel.heading();
-    for (Barrera b : barreras) {
-      if (!b.empujar(this)) continue;
-      boolean bloquea = (pos.x - b.cx) * deseo.x + (pos.y - b.cy) * deseo.y < 0;   // va contra el muro, no lo roza
-      if (rompe && bloquea && puedeAtacar()) {
-        ultimoAtaque = millis(); b.herir(dano); astillas(new PVector(b.cx, b.cy)); shake += 2;
+
+    // Los voladores atraviesan las barreras sin detenerse. Los saltadores las ignoran
+    // durante el tiempo del salto; el resto colisiona normalmente.
+    if (!volador && !estaSaltando()) {
+      for (Barrera b : barreras) {
+        if (!b.empujar(this)) continue;
+        if (b != barreraElegida) continue;
+
+        if (elegirSalto && puedeSaltar) {
+          iniciarSalto();
+          break;
+        }
+        if (elegirRotura && puedeAtacar()) {
+          ultimoAtaque = millis();
+          b.herir(danoBarrera());
+          astillas(new PVector(b.cx, b.cy));
+          shake += 0.8;
+          break;
+        }
       }
     }
-    if (!jugador.enTorre) contacto(jugador);   // pega a lo que toque (torre y torretas tambien son obstaculos)
+
+    if (!jugador.enTorre) contacto(jugador);
     if (torre != null) contacto(torre);
     for (Torre t : torres) contacto(t);
   }
@@ -80,8 +164,11 @@ class Zombie extends Entidad {
 
   void mostrar() {
     float s = radio, bob = sin(frameCount*0.25 + fase) * 2;
+    float elevacion = alturaVisual();
     pushMatrix(); translate(pos.x, pos.y);
-    noStroke(); fill(0, 60); ellipse(0, 4, s*2.2, s*1.4);
+    noStroke(); fill(0, 60);
+    ellipse(0, 4, s*2.2, s*1.4);   // sombra: permanece en el suelo
+    translate(0, -elevacion);
     rotate(angulo);
     if (definicion != null) {
       fill(lerpColor(cuerpo, color(0), 0.35));
@@ -99,7 +186,7 @@ class Zombie extends Entidad {
     fill(c); rect(0, 0, s*1.6, s*1.9);
     fill(lerpColor(c, color(255), 0.15)); rect(s*0.3, 0, s*1.1, s*1.1);
     fill(225, 40, 40); rect(s*0.7, -s*0.28, 2, 2); rect(s*0.7, s*0.28, 2, 2);
-    if (tipo == JEFE) {   // cuernos
+    if (tipo == JEFE) {
       fill(225, 205, 170); rect(s*0.2, -s*0.75, s*0.7, s*0.22); rect(s*0.2, s*0.75, s*0.7, s*0.22);
     }
     popMatrix();
