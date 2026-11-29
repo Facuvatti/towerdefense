@@ -1,10 +1,11 @@
-// Navegacion individual sobre la misma grilla 8x8 que utilizan las barreras.
-// Cada zombie conserva su ruta A* y solo la reemplaza si cambia el objetivo
-// por otro mas cercano o si se destruye una barrera.
+// Una unica grilla compartida de celdas bloqueadas para todos los zombies.
+// La ocupacion cambia por celda al construir o destruir una barrera.
+// Cada zombie elige su objetivo en cada actualizacion y consulta esta grilla
+// para mantener su propio recorrido hacia ese objetivo.
 
 final int CELDA = 8;
 int cols, filas;
-boolean[] ocupacionBarrera;
+boolean[] bloqueada;  // grilla comun: true unicamente en celdas ocupadas por barreras
 Barrera[] barreraPorCelda;
 int cantidadBarrerasEnMapa = 0;
 int revisionMapaBarrera = 0;
@@ -85,7 +86,7 @@ class CaminoZombie {
 void iniciarCampo() {
   cols = ceil(width / (float) CELDA);
   filas = ceil(height / (float) CELDA);
-  ocupacionBarrera = new boolean[cols * filas];
+  bloqueada = new boolean[cols * filas];
   barreraPorCelda = new Barrera[cols * filas];
   cantidadBarrerasEnMapa = 0;
   revisionMapaBarrera = 0;
@@ -96,14 +97,14 @@ boolean hayBarreras() {
 }
 
 int indiceCelda(int columna, int fila) {
-  if (ocupacionBarrera == null || columna < 0 || fila < 0 ||
+  if (bloqueada == null || columna < 0 || fila < 0 ||
       columna >= cols || fila >= filas) return -1;
   return fila * cols + columna;
 }
 
 boolean hayBarreraEnCelda(int columna, int fila) {
   int indice = indiceCelda(columna, fila);
-  return indice >= 0 && ocupacionBarrera[indice];
+  return indice >= 0 && bloqueada[indice];
 }
 
 Barrera obtenerBarreraEnCelda(int columna, int fila) {
@@ -111,19 +112,22 @@ Barrera obtenerBarreraEnCelda(int columna, int fila) {
   return indice >= 0 ? barreraPorCelda[indice] : null;
 }
 
+// Modifica una sola celda de la grilla comun cuando se coloca un bloque.
 void registrarBarrera(Barrera b) {
   int indice = indiceCelda(b.columna, b.fila);
-  if (indice < 0) return;
-  if (!ocupacionBarrera[indice]) cantidadBarrerasEnMapa++;
-  ocupacionBarrera[indice] = true;
+  if (indice < 0 || bloqueada[indice]) return;
+  bloqueada[indice] = true;
   barreraPorCelda[indice] = b;
+  cantidadBarrerasEnMapa++;
+  revisionMapaBarrera++;
 }
 
-// Se invoca al destruir el bloque: todas las rutas existentes quedan desactualizadas.
+// Al romperse un bloque, libera solamente su propia celda.
+// Los zombies detectan el cambio de revision y actualizan su recorrido.
 void quitarBarrera(Barrera b) {
   int indice = indiceCelda(b.columna, b.fila);
-  if (indice < 0 || barreraPorCelda[indice] != b) return;
-  ocupacionBarrera[indice] = false;
+  if (indice < 0 || !bloqueada[indice] || barreraPorCelda[indice] != b) return;
+  bloqueada[indice] = false;
   barreraPorCelda[indice] = null;
   cantidadBarrerasEnMapa = max(0, cantidadBarrerasEnMapa - 1);
   revisionMapaBarrera++;
@@ -207,8 +211,10 @@ boolean celdaTransitable(int indice, float radio) {
 
   for (int by = max(0, y - rango); by <= min(filas - 1, y + rango); by++) {
     for (int bx = max(0, x - rango); bx <= min(cols - 1, x + rango); bx++) {
-      Barrera b = obtenerBarreraEnCelda(bx, by);
-      if (b == null || !b.solida()) continue;
+      int indiceBloque = by * cols + bx;
+      if (!bloqueada[indiceBloque]) continue;
+      Barrera b = barreraPorCelda[indiceBloque];
+      if (b == null) continue;
 
       float qx = constrain(px, b.minX, b.maxX);
       float qy = constrain(py, b.minY, b.maxY);
@@ -243,8 +249,10 @@ boolean trayectoDirectoLibre(PVector origen, PVector destino, float radio) {
 
     for (int y = max(0, fila - rango); y <= min(filas - 1, fila + rango); y++) {
       for (int x = max(0, columna - rango); x <= min(cols - 1, columna + rango); x++) {
-        Barrera b = obtenerBarreraEnCelda(x, y);
-        if (b == null || !b.solida()) continue;
+        int indiceBloque = indiceCelda(x, y);
+        if (indiceBloque < 0 || !bloqueada[indiceBloque]) continue;
+        Barrera b = barreraPorCelda[indiceBloque];
+        if (b == null) continue;
 
         float qx = constrain(px, b.minX, b.maxX);
         float qy = constrain(py, b.minY, b.maxY);
