@@ -496,6 +496,12 @@ void keyPressed() {
     if(enter && partidasDisponibles.size()>0) { baseDatos.reanudarPartida(partidasDisponibles.get(partidaSeleccionada)); return; }
     return;
   }
+  // ESC no cierra la aplicación durante una partida ni mientras está pausada.
+  // Se consume la tecla para impedir el cierre automático de Processing.
+  if(key==ESC && (estado==JUEGO || estado==PAUSA || estado==TIENDA || estado==FIN)) {
+    key=0;
+    return;
+  }
   if(key==CODED) return;
   if(estado==MENU) {
     if(remapIdx>=0 && !enter) {
