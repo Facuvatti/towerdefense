@@ -28,6 +28,7 @@ class Jugador extends Entidad {
   void reiniciar(float x, float y) {
     pos.set(x, y); vel.mult(0); vida = vidaMax; ultimoAtaque = 0;
     enTorre = false; ultimoCambioTorre = -10000;
+    inicioSaltoMs = finSaltoMs = -1;
     municion = 60; sinBalasT = 0;
     armas.clear(); armas.add(catalogo.get(0)); equipar(0);
   }
