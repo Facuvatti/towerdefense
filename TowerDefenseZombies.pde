@@ -284,8 +284,8 @@ void dibujarHUD() {
 }
 
 void dibujarPanelControles() {
-  float alto = 96;
-  float ancho = min(width - 24, 1240);
+  float alto = 116;
+  float ancho = min(width - 24, 1360);
   float centroY = height - alto/2 - 8;
   float tam = constrain(width / 92.0, 12, 16);
   rectMode(CENTER);
@@ -293,7 +293,7 @@ void dibujarPanelControles() {
   fill(5, 14, 10, 218);
   rect(width/2, centroY, ancho, alto, 12);
   noStroke();
-  texto("CONTROLES", width/2, centroY - 35, round(tam + 1), color(180, 235, 165), CENTER);
+  texto("CONTROLES", width/2, centroY - 44, round(tam + 1), color(180, 235, 165), CENTER);
 
   String movimiento = "" + Character.toUpperCase(jugador.controles.get("arriba"))
     + Character.toUpperCase(jugador.controles.get("izquierda"))
@@ -302,19 +302,27 @@ void dibujarPanelControles() {
   String linea1 = movimiento + ": mover   |   "
     + Character.toUpperCase(jugador.controles.get("torre")) + ": subir / bajar de la torre   |   "
     + Character.toUpperCase(jugador.controles.get("tienda")) + ": tienda   |   P: pausa";
-  texto(linea1, width/2, centroY - 10, round(tam), color(245), CENTER);
+  texto(linea1, width/2, centroY - 20, round(tam), color(245), CENTER);
+
+  char teclaSaltoChar = jugador.controles.get("saltar");
+  String teclaSalto = teclaSaltoChar == ' ' ? "ESPACIO" : str(Character.toUpperCase(teclaSaltoChar));
+  String teclaAlcance = str(Character.toUpperCase(jugador.controles.get("alcance")));
+  String estadoAlcance = mostrarAlcanceTorreta ? "ON" : "OFF";
+  String linea2 = teclaSalto + ": saltar barreras   |   " + teclaAlcance
+    + ": vista de torreta siempre (" + estadoAlcance + ")";
+  texto(linea2, width/2, centroY + 2, round(tam), color(190, 235, 255), CENTER);
 
   String teclaBarrera = str(Character.toUpperCase(jugador.controles.get("barrera")));
-  String linea2 = modoBarrera
+  String linea3 = modoBarrera
     ? "CLICK IZQ.: colocar bloque de 8x8   |   COSTO: 8 de madera por bloque   |   " + teclaBarrera + ": salir del modo barrera"
     : "CLICK IZQ.: disparar   |   CLICK DER.: construir torreta ($" + COSTO_TORRE + ")   |   " + teclaBarrera + ": modo barrera";
-  texto(linea2, width/2, centroY + 14, round(tam), color(255, 225, 165), CENTER);
+  texto(linea3, width/2, centroY + 24, round(tam), color(255, 225, 165), CENTER);
 
   String estadoArma = "ARMA: " + jugador.arma.nombre
     + (jugador.armas.size() > 1 ? "  [1-" + jugador.armas.size() + "]" : "")
     + "     MADERA: " + round(madera);
   if (modoBarrera) estadoArma += "     GRILLA " + CELDA + "x" + CELDA;
-  texto(estadoArma, width/2, centroY + 37, max(11, round(tam - 1)), color(205, 215, 205), CENTER);
+  texto(estadoArma, width/2, centroY + 47, max(11, round(tam - 1)), color(205, 215, 205), CENTER);
 }
 
 void registrarGasto(int monto, float x, float y) {
