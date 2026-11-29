@@ -201,7 +201,7 @@ int[] calcularRutaAStar(Zombie zombie, Entidad objetivo) {
 
   costo[inicio] = 0;
   abiertos.add(new NodoAStar(inicio, 0,
-    heuristicaRuta(inicio, destinoAprox, zombie.radio + objetivo.radio)));
+    heuristicaRuta(inicio, destinoAprox, zombie.radio + objetivo.radio + CELDA * 0.72)));
 
   int meta = -1;
   while (!abiertos.isEmpty()) {
