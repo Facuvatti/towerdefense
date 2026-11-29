@@ -232,7 +232,7 @@ class Zombie extends Entidad {
 // Resuelve los solapamientos que quedan despues del movimiento de todos los zombies.
 // Es una correccion fisica posterior: no modifica objetivos, waypoints ni rutas A*.
 void resolverSeparacionZombies() {
-  final int ITERACIONES = 8;
+  final int ITERACIONES = 32;
   final float MARGEN_SEPARACION = 1.0;
 
   for (int iteracion = 0; iteracion < ITERACIONES; iteracion++) {
