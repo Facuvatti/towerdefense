@@ -32,12 +32,15 @@ class CaminoZombie {
   int[] celdas = new int[0];
   int siguiente = 1;
   int revision = -1;
+  int celdaObjetivo = -1;
   Entidad objetivo = null;
 
   void recalcular(Zombie zombie, Entidad nuevoObjetivo) {
     objetivo = nuevoObjetivo;
     revision = revisionMapaBarrera;
-    celdas = zombie.volador || nuevoObjetivo == null
+    celdaObjetivo = nuevoObjetivo == null ? -1 : celdaDePosicion(nuevoObjetivo.pos);
+    // Sin obstaculos no hace falta A*: el seguimiento directo responde en el mismo frame.
+    celdas = zombie.volador || nuevoObjetivo == null || !hayBarreras()
       ? new int[0]
       : calcularRutaAStar(zombie, nuevoObjetivo);
     int celdaActual = celdaDePosicion(zombie.pos);
