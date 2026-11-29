@@ -85,37 +85,6 @@ boolean esperarSoltar = false;
 String avisoBarrera = "";
 int avisoBarreraT = 0;
 
-int indiceCelda(int columna, int fila) {
-  if (ocupacionBarrera == null || columna < 0 || fila < 0 || columna >= cols || fila >= filas) return -1;
-  return fila * cols + columna;
-}
-
-boolean hayBarreraEnCelda(int columna, int fila) {
-  int indice = indiceCelda(columna, fila);
-  return indice >= 0 && ocupacionBarrera[indice];
-}
-
-Barrera obtenerBarreraEnCelda(int columna, int fila) {
-  int indice = indiceCelda(columna, fila);
-  return indice >= 0 ? barreraPorCelda[indice] : null;
-}
-
-void registrarBarrera(Barrera b) {
-  int indice = indiceCelda(b.columna, b.fila);
-  if (indice < 0) return;
-  if (!ocupacionBarrera[indice]) cantidadBarrerasEnMapa++;
-  ocupacionBarrera[indice] = true;
-  barreraPorCelda[indice] = b;
-}
-
-void quitarBarrera(Barrera b) {
-  int indice = indiceCelda(b.columna, b.fila);
-  if (indice < 0) return;
-  if (ocupacionBarrera[indice]) cantidadBarrerasEnMapa = max(0, cantidadBarrerasEnMapa - 1);
-  ocupacionBarrera[indice] = false;
-  barreraPorCelda[indice] = null;
-}
-
 String motivoInvalido(int columna, int fila) {
   float x0 = columna * CELDA, y0 = fila * CELDA;
   if (x0 < 0 || y0 < 48 || x0 + CELDA > width || y0 + CELDA > height)
@@ -155,7 +124,6 @@ void construirBarrera() {
   barreras.add(nueva);
   registrarBarrera(nueva);
   madera -= CELDA;
-  campoSucio = true;
 }
 
 // La grilla se rasteriza una sola vez y después se dibuja como una imagen.
