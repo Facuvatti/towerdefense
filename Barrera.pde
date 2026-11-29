@@ -95,9 +95,25 @@ boolean hayBarreraEnCelda(int columna, int fila) {
   return indice >= 0 && ocupacionBarrera[indice];
 }
 
-void marcarBarreraEnCelda(int columna, int fila, boolean ocupada) {
+Barrera obtenerBarreraEnCelda(int columna, int fila) {
   int indice = indiceCelda(columna, fila);
-  if (indice >= 0) ocupacionBarrera[indice] = ocupada;
+  return indice >= 0 ? barreraPorCelda[indice] : null;
+}
+
+void registrarBarrera(Barrera b) {
+  int indice = indiceCelda(b.columna, b.fila);
+  if (indice < 0) return;
+  if (!ocupacionBarrera[indice]) cantidadBarrerasEnMapa++;
+  ocupacionBarrera[indice] = true;
+  barreraPorCelda[indice] = b;
+}
+
+void quitarBarrera(Barrera b) {
+  int indice = indiceCelda(b.columna, b.fila);
+  if (indice < 0) return;
+  if (ocupacionBarrera[indice]) cantidadBarrerasEnMapa = max(0, cantidadBarrerasEnMapa - 1);
+  ocupacionBarrera[indice] = false;
+  barreraPorCelda[indice] = null;
 }
 
 String motivoInvalido(int columna, int fila) {
@@ -135,8 +151,9 @@ void construirBarrera() {
   String err = motivoInvalido(columna, fila);
   if (err != null) { avisar(err); return; }
 
-  barreras.add(new Barrera(columna, fila));
-  marcarBarreraEnCelda(columna, fila, true);
+  Barrera nueva = new Barrera(columna, fila);
+  barreras.add(nueva);
+  registrarBarrera(nueva);
   madera -= CELDA;
   campoSucio = true;
 }
