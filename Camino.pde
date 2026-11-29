@@ -7,7 +7,8 @@ final float MARGEN_CAMINO = 15;      // espacio extra alrededor de las barreras
 
 int cols, filas;                     // cantidad de columnas y filas del mapa
 int[] distCampo, cola;               // distancia al objetivo y cola usada por el recorrido BFS
-boolean[] bloqueada;                 // indica si una celda está ocupada por una barrera
+boolean[] bloqueada;                 // celdas bloqueadas para el camino de los zombies
+boolean[] ocupacionBarrera;          // consulta rápida para saber si ya existe un bloque en una celda
 boolean campoSucio = true;           // indica que hay que volver a calcular las celdas bloqueadas
 int campoT = 0;                      // espera entre actualizaciones del camino
 
@@ -22,6 +23,7 @@ void iniciarCampo() {
   distCampo = new int[cols * filas];                  // reserva una distancia por celda
   cola = new int[cols * filas];                       // reserva espacio para recorrer las celdas
   bloqueada = new boolean[cols * filas];              // reserva el estado de bloqueo de cada celda
+  ocupacionBarrera = new boolean[cols * filas];        // evita recorrer todas las barreras al construir
   campoSucio = true;                                  // fuerza el primer cálculo
   campoT = 0;                                         // permite actualizar inmediatamente
 }
