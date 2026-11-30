@@ -27,6 +27,7 @@ class BaseDatos {
       st.execute("CREATE INDEX IF NOT EXISTS idx_partidas_jugador_estado ON partidas(jugador, estado)");
       st.execute("CREATE TABLE IF NOT EXISTS puntajes (id INTEGER PRIMARY KEY AUTOINCREMENT, partida_id TEXT NOT NULL UNIQUE, jugador TEXT NOT NULL COLLATE NOCASE, puntaje INTEGER NOT NULL, oleada INTEGER NOT NULL, fecha TEXT NOT NULL, FOREIGN KEY(partida_id) REFERENCES partidas(id) ON DELETE CASCADE)");
       st.execute("CREATE INDEX IF NOT EXISTS idx_puntajes_ranking ON puntajes(puntaje DESC)");
+      st.execute("CREATE INDEX IF NOT EXISTS idx_puntajes_jugador_ranking ON puntajes(jugador COLLATE NOCASE, puntaje DESC, oleada DESC)");
       st.execute("CREATE TABLE IF NOT EXISTS creaciones (id TEXT PRIMARY KEY, tipo TEXT NOT NULL, nombre TEXT NOT NULL, definicion TEXT NOT NULL)");
       st.execute("CREATE INDEX IF NOT EXISTS idx_creaciones_tipo ON creaciones(tipo)");
       st.close();
