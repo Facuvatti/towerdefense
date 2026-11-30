@@ -155,7 +155,7 @@ void dibujarContornoGuiaTorre() {
 
   float pulso = 0.5 + 0.5 * sin(frameCount * 0.075);
   int colocadas = 0;
-  int total = radioCeldas * 8;
+  int total = radioCeldas * 8 - 4;
 
   pushStyle();
   rectMode(CORNER);
