@@ -1,6 +1,6 @@
 // TOWER DEFENSE ZOMBIES - Facundo Vattino & Santiago Villarroel
 // Main: estados, bucle, colisiones globales, HUD y menu.
-final int MENU = 0, JUEGO = 1, PAUSA = 2, FIN = 3, TIENDA = 4, IDENTIDAD = 5, SELECCION = 6, EDITOR = 7;
+final int MENU = 0, JUEGO = 1, PAUSA = 2, FIN = 3, TIENDA = 4, IDENTIDAD = 5, SELECCION = 6, EDITOR = 7, RANKING_PERSONAL = 8, RANKING_GENERAL = 9;
 int CENTRO_Y;   // centro vertical del mapa, calculado segun la resolucion
 int estado = MENU;
 Jugador jugador;
@@ -38,6 +38,9 @@ BaseDatos baseDatos = new BaseDatos();
 String entradaJugador = "";
 ArrayList<JSONObject> partidasDisponibles = new ArrayList<JSONObject>();
 int partidaSeleccionada = 0;
+ArrayList<JSONObject> rankingVisible = new ArrayList<JSONObject>();
+int rankingDesplazamiento = 0;
+boolean rankingPersonalPendiente = false;
 
 void setup() {
   fullScreen();
@@ -72,6 +75,8 @@ void nuevaPartida() {
 void draw() {
   background(0);
   if (estado == MENU) { dibujarMenu(); return; }
+  if (estado == RANKING_PERSONAL) { dibujarRanking(false); return; }
+  if (estado == RANKING_GENERAL) { dibujarRanking(true); return; }
   if (estado == IDENTIDAD) { dibujarIdentidad(); return; }
   if (estado == SELECCION) { dibujarSelectorPartidas(); return; }
   if (estado == EDITOR) { dibujarEditor(); return; }
@@ -372,26 +377,123 @@ void registrarGasto(int monto, float x, float y) {
 void dibujarMenu() {
   rectMode(CORNER); image(fondo,0,0); noStroke(); fill(0,175); rect(0,0,width,height);
   float p=sin(frameCount*0.06)*5;
-  float tituloY=height*0.18, zombieY=height*0.29, autoresY=height*0.37;
-  float jugarY=height*0.53, editorY=height*0.65;
+  float tituloY=height*0.16, zombieY=height*0.27, autoresY=height*0.34;
+  float jugarY=height*0.47, editorY=height*0.58, rankingY=height*0.69;
+  float rankingW=min(250, (width-64)/2.0);
+  float personalX=width/2-rankingW/2-9, generalX=width/2+rankingW/2+9;
   texto("TOWER DEFENSE",width/2,tituloY+p,58,color(120,220,90),CENTER);
   texto("ZOMBIES",width/2,zombieY-p,74,color(220,60,60),CENTER);
   texto("Facundo Vattino & Santiago Villarroel",width/2,autoresY,14,color(190),CENTER);
-  boolean hJ=abs(mouseX-width/2)<130 && abs(mouseY-jugarY)<27;
+
+  boolean hJ=abs(mouseX-width/2)<130 && abs(mouseY-jugarY)<25;
   rectMode(CENTER); fill(hJ?color(90,190,80):color(50,120,55)); stroke(20); strokeWeight(3);
-  rect(width/2,jugarY,260,54); noStroke(); texto("JUGAR",width/2,jugarY,26,color(255),CENTER);
-  boolean hE=abs(mouseX-width/2)<145 && abs(mouseY-editorY)<27;
-  fill(hE?color(190,130,55):color(115,85,42)); stroke(20); rect(width/2,editorY,290,48); noStroke();
-  texto("CREAR ARMAS / ZOMBIS",width/2,editorY,17,color(255),CENTER);
+  rect(width/2,jugarY,260,50); noStroke(); texto("JUGAR",width/2,jugarY,24,color(255),CENTER);
+
+  boolean hE=abs(mouseX-width/2)<145 && abs(mouseY-editorY)<23;
+  fill(hE?color(190,130,55):color(115,85,42)); stroke(20);
+  rect(width/2,editorY,290,44); noStroke();
+  texto("CREAR ARMAS / ZOMBIS",width/2,editorY,16,color(255),CENTER);
+
+  boolean hP=abs(mouseX-personalX)<rankingW/2 && abs(mouseY-rankingY)<22;
+  fill(hP?color(80,125,85):color(45,85,55)); stroke(20);
+  rect(personalX,rankingY,rankingW,42); noStroke();
+  texto("RANKING PERSONAL",personalX,rankingY,14,color(255),CENTER);
+
+  boolean hG=abs(mouseX-generalX)<rankingW/2 && abs(mouseY-rankingY)<22;
+  fill(hG?color(80,125,85):color(45,85,55)); stroke(20);
+  rect(generalX,rankingY,rankingW,42); noStroke();
+  texto("RANKING GENERAL",generalX,rankingY,14,color(255),CENTER);
+
   String c="";
   for(String accion:acciones) {
     String tecla = accion.equals("saltar") && jugador.controles.get(accion)==' '
       ? "ESPACIO" : str(Character.toUpperCase(jugador.controles.get(accion)));
     c+=accion.toUpperCase()+": "+tecla+"   ";
   }
-  texto(c,width/2,height*0.78,13,color(230),CENTER);
+  texto(c,width/2,height*0.81,12,color(230),CENTER);
   texto(remapIdx>=0?"Presiona la tecla para "+acciones[remapIdx].toUpperCase():"R: reasignar controles | ENTER: jugar | E: editor",
-    width/2,height*0.83,14,remapIdx>=0?color(255,220,80):color(170),CENTER);
+    width/2,height*0.87,13,remapIdx>=0?color(255,220,80):color(170),CENTER);
+}
+
+void abrirRankingPersonal() {
+  if (baseDatos.jugadorActual == null || baseDatos.jugadorActual.trim().length() == 0) {
+    rankingPersonalPendiente = true;
+    entradaJugador = "";
+    estado = IDENTIDAD;
+    return;
+  }
+  rankingPersonalPendiente = false;
+  rankingVisible = baseDatos.rankingPersonal(baseDatos.jugadorActual);
+  rankingDesplazamiento = 0;
+  estado = RANKING_PERSONAL;
+}
+
+void abrirRankingGeneral() {
+  rankingVisible = baseDatos.rankingGeneral();
+  rankingDesplazamiento = 0;
+  estado = RANKING_GENERAL;
+}
+
+int filasVisiblesRanking() {
+  return max(1, floor((height - height*0.32 - 105) / 34.0));
+}
+
+void dibujarRanking(boolean general) {
+  rectMode(CORNER); image(fondo,0,0); noStroke(); fill(0,190); rect(0,0,width,height);
+  texto(general ? "RANKING GENERAL" : "RANKING PERSONAL",
+    width/2,height*0.11,34,color(150,220,120),CENTER);
+  if (!general)
+    texto("Jugador: "+baseDatos.jugadorActual,width/2,height*0.17,17,color(220),CENTER);
+  else
+    texto("Mejor puntaje de cada jugador",width/2,height*0.17,17,color(220),CENTER);
+
+  float tablaY=height*0.25, inicioY=height*0.31, altoFila=34;
+  int visibles=filasVisiblesRanking();
+  int primero=constrain(rankingDesplazamiento,0,max(0,rankingVisible.size()-visibles));
+  rectMode(CENTER); noStroke(); fill(45,62,48);
+  rect(width/2,tablaY,width*0.82,38,6);
+  if (general) {
+    texto("PUESTO",width*0.14,tablaY,12,color(180,235,165),CENTER);
+    texto("JUGADOR",width*0.34,tablaY,12,color(180,235,165),CENTER);
+    texto("PUNTAJE",width*0.57,tablaY,12,color(180,235,165),CENTER);
+    texto("OLEADA",width*0.72,tablaY,12,color(180,235,165),CENTER);
+    texto("FECHA",width*0.87,tablaY,12,color(180,235,165),CENTER);
+  } else {
+    texto("PUESTO",width*0.20,tablaY,12,color(180,235,165),CENTER);
+    texto("PUNTAJE",width*0.43,tablaY,12,color(180,235,165),CENTER);
+    texto("OLEADA",width*0.62,tablaY,12,color(180,235,165),CENTER);
+    texto("FECHA",width*0.82,tablaY,12,color(180,235,165),CENTER);
+  }
+
+  int fin=min(rankingVisible.size(),primero+visibles);
+  for (int i=primero;i<fin;i++) {
+    JSONObject fila=rankingVisible.get(i);
+    float y=inicioY+(i-primero)*altoFila;
+    rectMode(CENTER); noStroke(); fill((i%2==0)?color(24,36,29):color(34,43,35));
+    rect(width/2,y,width*0.82,30,4);
+    color dato=(i==0 && primero==0)?color(255,220,100):color(245);
+    if (general) {
+      texto(str(i+1),width*0.14,y,13,dato,CENTER);
+      texto(fila.getString("jugador","-"),width*0.34,y,13,color(245),CENTER);
+      texto(str(fila.getInt("puntaje",0)),width*0.57,y,13,dato,CENTER);
+      texto(str(fila.getInt("oleada",0)),width*0.72,y,13,color(245),CENTER);
+      texto(fila.getString("fecha",""),width*0.87,y,11,color(195),CENTER);
+    } else {
+      texto(str(i+1),width*0.20,y,13,dato,CENTER);
+      texto(str(fila.getInt("puntaje",0)),width*0.43,y,13,dato,CENTER);
+      texto(str(fila.getInt("oleada",0)),width*0.62,y,13,color(245),CENTER);
+      texto(fila.getString("fecha",""),width*0.82,y,11,color(195),CENTER);
+    }
+  }
+  if (rankingVisible.size()==0) {
+    String vacio=general ? "Todavía no hay partidas finalizadas." : "Todavía no tenés puntajes registrados.";
+    texto(vacio,width/2,height*0.48,19,color(205),CENTER);
+  } else {
+    texto("Puestos "+(primero+1)+"-"+fin+" de "+rankingVisible.size(),
+      width/2,height*0.88,12,color(175),CENTER);
+  }
+  texto("↑ / ↓: desplazarse   |   ESC: volver al menú",
+    width/2,height*0.93,14,color(210),CENTER);
 }
 
 void dibujarIdentidad() {
@@ -463,9 +565,18 @@ void crearFondo() {
 
 void mousePressed() {
   if(estado==MENU) {
-    if(remapIdx<0 && abs(mouseX-width/2)<130 && abs(mouseY-height*0.53)<27) {
-      entradaJugador=baseDatos.jugadorActual; estado=IDENTIDAD;
-    } else if(abs(mouseX-width/2)<145 && abs(mouseY-height*0.65)<27) { tipoCreacion="ARMA"; abrirEditor(); }
+    float jugarY=height*0.47, editorY=height*0.58, rankingY=height*0.69;
+    float rankingW=min(250, (width-64)/2.0);
+    float personalX=width/2-rankingW/2-9, generalX=width/2+rankingW/2+9;
+    if(remapIdx<0 && abs(mouseX-width/2)<130 && abs(mouseY-jugarY)<25) {
+      entradaJugador=baseDatos.jugadorActual; rankingPersonalPendiente=false; estado=IDENTIDAD;
+    } else if(abs(mouseX-width/2)<145 && abs(mouseY-editorY)<23) {
+      tipoCreacion="ARMA"; abrirEditor();
+    } else if(remapIdx<0 && abs(mouseX-personalX)<rankingW/2 && abs(mouseY-rankingY)<22) {
+      abrirRankingPersonal();
+    } else if(remapIdx<0 && abs(mouseX-generalX)<rankingW/2 && abs(mouseY-rankingY)<22) {
+      abrirRankingGeneral();
+    }
     return;
   }
   if(estado==EDITOR) {
@@ -517,12 +628,17 @@ void keyPressed() {
     return;
   }
   if(estado==IDENTIDAD) {
-    if(key==ESC) { key=0; estado=MENU; return; }
+    if(key==ESC) { key=0; rankingPersonalPendiente=false; estado=MENU; return; }
     if(key==BACKSPACE) { if(entradaJugador.length()>0) entradaJugador=entradaJugador.substring(0,entradaJugador.length()-1); }
     else if(enter) {
       if(entradaJugador.trim().length()>0) {
-        baseDatos.registrarJugador(entradaJugador); partidasDisponibles=baseDatos.partidasActivas(baseDatos.jugadorActual);
-        partidaSeleccionada=0; if(partidasDisponibles.size()>0) estado=SELECCION; else nuevaPartida();
+        baseDatos.registrarJugador(entradaJugador);
+        if (rankingPersonalPendiente) {
+          abrirRankingPersonal();
+        } else {
+          partidasDisponibles=baseDatos.partidasActivas(baseDatos.jugadorActual);
+          partidaSeleccionada=0; if(partidasDisponibles.size()>0) estado=SELECCION; else nuevaPartida();
+        }
       }
     } else if(key>=32 && key<=126 && entradaJugador.length()<22) entradaJugador+=key;
     return;
@@ -536,6 +652,15 @@ void keyPressed() {
     if(key==ESC) { key=0; estado=MENU; return; }
     if(k=='n') { nuevaPartida(); return; }
     if(enter && partidasDisponibles.size()>0) { baseDatos.reanudarPartida(partidasDisponibles.get(partidaSeleccionada)); return; }
+    return;
+  }
+  if (estado==RANKING_PERSONAL || estado==RANKING_GENERAL) {
+    if (key==ESC) { key=0; estado=MENU; return; }
+    if (key==CODED) {
+      int maximo=max(0,rankingVisible.size()-filasVisiblesRanking());
+      if (keyCode==DOWN) rankingDesplazamiento=min(maximo,rankingDesplazamiento+1);
+      if (keyCode==UP) rankingDesplazamiento=max(0,rankingDesplazamiento-1);
+    }
     return;
   }
   if(key==CODED) return;
