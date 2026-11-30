@@ -1,5 +1,10 @@
 // Drops: objetos que sueltan los zombies y el jugador recoge al pasar por arriba.
-final int D_MUNICION = 0, D_CURA = 1, D_MONEDA = 2, D_MATERIAL = 3;
+final int D_MUNICION = 0, D_CURA = 1, D_MONEDA = 2, D_MATERIAL = 3, D_MADERA = 4;
+final float PROBABILIDAD_DROP_MADERA = 0.035;
+final float PROBABILIDAD_DROP_MADERA_JEFE = 0.35;
+final int DURACION_DROP_MATERIAL = 1500;
+final float PROBABILIDAD_DROP_MATERIAL_TANQUE = 0.5;
+final int CANTIDAD_MATERIAL_DROP_JEFE = 3;
 
 class Drop extends Entidad {
   int tipo, cantidad, edad = 0, duracion;
@@ -8,7 +13,7 @@ class Drop extends Entidad {
   Drop(PVector p, int tipo, int cantidad) {
     super(p.x, p.y, 7, 1, 0, 0);
     this.tipo = tipo; this.cantidad = cantidad;
-    duracion = tipo == D_MATERIAL ? 1500 : 900;   // frames hasta desaparecer
+    duracion = (tipo == D_MATERIAL || tipo == D_MADERA) ? DURACION_DROP_MATERIAL : 900;   // frames hasta desaparecer
     vel = PVector.random2D().mult(random(1.5, 3.5));   // salen desparramados
     friccion = 0.88; velMax = 5;
   }
@@ -39,7 +44,8 @@ class Drop extends Entidad {
     if (tipo == D_MUNICION) return color(220, 180, 70);
     if (tipo == D_CURA) return color(230, 60, 70);
     if (tipo == D_MONEDA) return color(255, 220, 80);
-    return color(150, 200, 230);
+    if (tipo == D_MATERIAL) return color(150, 200, 230);
+    return color(145, 100, 55);
   }
 
   void mostrar() {
@@ -58,9 +64,13 @@ class Drop extends Entidad {
       float w = abs(cos(edad * 0.1 + fase)) * 9 + 1;
       fill(200, 150, 30); rect(0, 0, w, 10);
       fill(255, 220, 80); rect(0, 0, max(1, w - 3), 7);
-    } else {                         // material
+    } else if (tipo == D_MATERIAL) {
       fill(90, 130, 170); rect(0, 0, 10, 8);
       fill(150, 200, 230); rect(-1, -1, 5, 4);
+    } else {
+      fill(105, 70, 38); rect(0, 0, 12, 6);
+      fill(175, 125, 75); rect(-4, 0, 3, 6);
+      rect(4, 0, 3, 6);
     }
     popMatrix();
   }
@@ -79,14 +89,17 @@ void soltarDrops(Zombie z) {
   if (random(1) < pMunicion) drops.add(new Drop(z.pos, D_MUNICION, (int) random(10, 21)));
   float pCura = jugador.vida < jugador.vidaMax * 0.4 ? 0.16 : 0.06;
   if (random(1) < pCura) drops.add(new Drop(z.pos, D_CURA, 25));
-  if (z.tipo == 2 && random(1) < 0.5) drops.add(new Drop(z.pos, D_MATERIAL, 1));   // solo los tanques, y pocos
-  if (z.tipo == JEFE) for (int i = 0; i < 3; i++) drops.add(new Drop(z.pos, D_MATERIAL, 1));
+  if (random(1) < (z.tipo == JEFE ? PROBABILIDAD_DROP_MADERA_JEFE : PROBABILIDAD_DROP_MADERA))
+    drops.add(new Drop(z.pos, D_MADERA, z.tipo == JEFE ? 75 : 25));
+  if (z.tipo == 2 && random(1) < PROBABILIDAD_DROP_MATERIAL_TANQUE) drops.add(new Drop(z.pos, D_MATERIAL, 1));
+  if (z.tipo == JEFE) for (int i = 0; i < CANTIDAD_MATERIAL_DROP_JEFE; i++) drops.add(new Drop(z.pos, D_MATERIAL, 1));
 }
 
 void recoger(Drop d) {
   if (d.tipo == D_MUNICION) jugador.municion = min(jugador.municionMax, jugador.municion + d.cantidad);
   else if (d.tipo == D_CURA) jugador.vida = min(jugador.vidaMax, jugador.vida + d.cantidad);
   else if (d.tipo == D_MONEDA) monedas += d.cantidad;
+  else if (d.tipo == D_MADERA) madera = min(MADERA_MAXIMA, madera + d.cantidad);
   else materiales += d.cantidad;
   particulas.emitir(d.pos, 8, d.colorTipo(), 0.5, 2, 3, 18, 0, PI);
 }

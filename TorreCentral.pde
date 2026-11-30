@@ -26,12 +26,15 @@ class TorreCentral extends Entidad {
       rect(i*22, -27, 10, 8); rect(i*22, 27, 10, 8);
       rect(-27, i*22, 8, 10); rect(27, i*22, 8, 10);
     }
-    for (int i = 0; i < nivel - 1 && i < banderas.length; i++) {   // una bandera por cada mejora
-      float sx = (i == 0 || i == 3) ? -27 : 27, sy = i < 2 ? -27 : 27;
+    for (int i = 0; i < min(nivel - 1, 12); i++) {
+      int indiceBandera = i % banderas.length;
+      float anguloBandera = TWO_PI * indiceBandera / banderas.length;
+      float sx = cos(anguloBandera) * 27;
+      float sy = sin(anguloBandera) * 27;
       fill(40); rect(sx, sy - 8, 2, 16);
-      fill(banderas[i]); rect(sx + 5, sy - 13, 9, 6);
+      fill(banderas[indiceBandera]); rect(sx + 5, sy - 13, 9, 6);
     }
-    fill(nivel >= TORRE_NIVEL_MAX ? color(220, 180, 60) : lerpColor(piedra, color(255), 0.12));   // borde dorado al maximo
+    fill(lerpColor(piedra, color(255), materiales >= materialesMejoraTorre() ? 0.85 : 0.12));
     rect(0, 0, 42, 42);   // plataforma
     fill(84, 62, 42); rect(0, 0, 30, 30);                             // piso de madera
     fill(66, 48, 32); rect(0, -7, 30, 2); rect(0, 7, 30, 2);
@@ -41,6 +44,12 @@ class TorreCentral extends Entidad {
     if (d > 0.75) { line(-8, 18, 4, 26); line(22, -4, 28, 4); }
     noStroke(); strokeWeight(1);
     popMatrix();
+    pushStyle();
+    fill(materiales >= materialesMejoraTorre() ? color(255) : color(220));
+    textAlign(CENTER, CENTER);
+    textSize(11);
+    text("MAT " + materiales + "/" + materialesMejoraTorre(), pos.x, pos.y + radio + 13);
+    popStyle();
     barraVida();
   }
 }

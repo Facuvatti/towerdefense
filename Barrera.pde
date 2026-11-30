@@ -1,6 +1,9 @@
 // Barreras construidas como bloques individuales alineados con la grilla de navegación.
 
-final float HUECO = 32;   // distancia de seguridad para que no se construyan junto a torres
+final float HUECO = 32;
+final int TIEMPO_MANTENER_CONSTRUIR_MS = 500;
+final char TECLA_CONSTRUIR_BARRERA = 'e';
+final float COSTO_BARRERA_MADERA = CELDA;
 
 class Barrera extends Entidad {
   int columna, fila;
@@ -82,6 +85,8 @@ class Barrera extends Entidad {
 
 // --- Construcción por bloques: se permite arrastrar, pero cada celda admite uno solo. ---
 boolean esperarSoltar = false;
+int inicioMantenerConstruccion = -1;
+boolean construccionRealizada = false;
 String avisoBarrera = "";
 int avisoBarreraT = 0;
 
@@ -96,6 +101,14 @@ String motivoInvalido(int columna, int fila) {
     if (PVector.dist(centro, t.pos) < t.radio + HUECO) return "Muy cerca de una torreta";
   if (PVector.dist(centro, jugador.pos) < jugador.radio + CELDA)
     return "Muy cerca tuyo";
+  for (Zombie z : zombies) {
+    if (z.murio()) continue;
+    float qx = constrain(z.pos.x, x0, x0 + CELDA);
+    float qy = constrain(z.pos.y, y0, y0 + CELDA);
+    float dx = z.pos.x - qx;
+    float dy = z.pos.y - qy;
+    if (dx * dx + dy * dy < z.radio * z.radio) return "Hay un zombie en esa celda";
+  }
   return null;
 }
 
@@ -106,16 +119,22 @@ void avisar(String s) {
 
 void construirBarrera() {
   if (avisoBarreraT > 0) avisoBarreraT--;
-  if (!(mousePressed && mouseButton == LEFT)) {
-    esperarSoltar = false;
+  Boolean mantener = teclas.get(TECLA_CONSTRUIR_BARRERA);
+  if (mantener == null || !mantener) {
+    inicioMantenerConstruccion = -1;
+    construccionRealizada = false;
     return;
   }
-  if (esperarSoltar) return;
+  if (construccionRealizada) return;
+  if (inicioMantenerConstruccion < 0) inicioMantenerConstruccion = millis();
+  if (millis() - inicioMantenerConstruccion < TIEMPO_MANTENER_CONSTRUIR_MS) return;
+  construccionRealizada = true;
+  inicioMantenerConstruccion = -1;
 
   int columna = floor(mouseX / (float) CELDA);
   int fila = floor(mouseY / (float) CELDA);
-  if (hayBarreraEnCelda(columna, fila)) return;
-  if (madera < CELDA) { avisar("Sin madera"); return; }
+  if (hayBarreraEnCelda(columna, fila)) { avisar("Bloque ocupado"); return; }
+  if (madera < COSTO_BARRERA_MADERA) { avisar("Sin madera"); return; }
 
   String err = motivoInvalido(columna, fila);
   if (err != null) { avisar(err); return; }
@@ -123,7 +142,7 @@ void construirBarrera() {
   Barrera nueva = new Barrera(columna, fila);
   barreras.add(nueva);
   registrarBarrera(nueva);
-  madera -= CELDA;
+  madera = max(0, madera - COSTO_BARRERA_MADERA);
 }
 
 // La grilla se rasteriza una sola vez y después se dibuja como una imagen.
@@ -160,7 +179,7 @@ void previsualizarBarrera() {
   noStroke();
 
   String info = "BLOQUE " + CELDA + "x" + CELDA + "  |  COSTO " + CELDA
-    + " MADERA  |  DISPONIBLE " + round(madera);
+    + " MADERA  |  DISPONIBLE " + round(madera) + " / " + round(MADERA_MAXIMA);
   texto(info, width/2, 62, 13, color(245), CENTER);
   if (avisoBarreraT > 0) texto(avisoBarrera, mouseX, mouseY - 20, 12, color(255, 145, 130), CENTER);
   else if (!ok) texto(err, mouseX, mouseY - 20, 12, color(255, 145, 130), CENTER);

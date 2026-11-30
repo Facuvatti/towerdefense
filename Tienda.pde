@@ -1,6 +1,17 @@
 // Tienda dentro de la torre central: solo se abre estando arriba. Pausa el juego mientras esta abierta.
 final int T_ARMA = 0, T_MUNICION = 1, T_CURA = 2, T_REPARAR = 3, T_MEJORAR = 4, T_MADERA = 5;
-final int TORRE_NIVEL_MAX = 5;
+final float FACTOR_COSTO_TORRE = 1.35;
+final float FACTOR_MATERIALES_TORRE = 1.22;
+
+int precioMejoraTorre() {
+  double valor = 120.0 * Math.pow(FACTOR_COSTO_TORRE, max(0, torre.nivel - 1));
+  return (int) Math.min((double) Integer.MAX_VALUE, Math.ceil(valor));
+}
+
+int materialesMejoraTorre() {
+  double valor = Math.pow(FACTOR_MATERIALES_TORRE, max(1, torre.nivel));
+  return (int) Math.min((double) Integer.MAX_VALUE, Math.ceil(valor));
+}
 
 class ItemTienda {
   int tipo; Arma arma;
@@ -12,8 +23,8 @@ class ItemTienda {
     if (tipo == T_MUNICION) return "Municion +30";
     if (tipo == T_CURA) return "Botiquin +50 vida";
     if (tipo == T_REPARAR) return "Reparar torre +150";
-    if (tipo == T_MADERA) return "Madera +150";
-    return torre.nivel >= TORRE_NIVEL_MAX ? "Torre al maximo" : "Mejorar torre a nivel " + (torre.nivel + 1);
+    if (tipo == T_MADERA) return "Madera +" + round(CANTIDAD_COMPRA_MADERA);
+    return "Mejorar torre a nivel " + (torre.nivel + 1);
   }
 
   String detalle() {
@@ -21,7 +32,7 @@ class ItemTienda {
     if (tipo == T_MUNICION) return "Balas " + jugador.municion + "/" + jugador.municionMax;
     if (tipo == T_CURA) return "Vida " + jugador.vida + "/" + jugador.vidaMax;
     if (tipo == T_REPARAR) return "Torre " + torre.vida + "/" + torre.vidaMax;
-    if (tipo == T_MADERA) return "Para barreras (" + Character.toUpperCase(jugador.controles.get("barrera")) + "). Tenes " + round(madera);
+    if (tipo == T_MADERA) return "Para barreras (" + Character.toUpperCase(jugador.controles.get("barrera")) + "). Tenes " + round(madera) + "/" + round(MADERA_MAXIMA);
     return "+200 vida maxima y la repara 200";
   }
 
@@ -31,18 +42,18 @@ class ItemTienda {
     if (tipo == T_CURA) return 50;
     if (tipo == T_REPARAR) return 60;
     if (tipo == T_MADERA) return 40;
-    return 120 * torre.nivel;
+    return precioMejoraTorre();
   }
 
-  int precioMateriales() { return tipo == T_MEJORAR ? torre.nivel : 0; }
+  int precioMateriales() { return tipo == T_MEJORAR ? materialesMejoraTorre() : 0; }
 
   boolean disponible() {   // tiene sentido comprarlo ahora
     if (tipo == T_ARMA) return jugador.arma != arma;
     if (tipo == T_MUNICION) return jugador.municion < jugador.municionMax;
     if (tipo == T_CURA) return jugador.vida < jugador.vidaMax;
     if (tipo == T_REPARAR) return torre.vida < torre.vidaMax;
-    if (tipo == T_MADERA) return true;
-    return torre.nivel < TORRE_NIVEL_MAX;
+    if (tipo == T_MADERA) return madera < MADERA_MAXIMA;
+    return true;
   }
 
   boolean alcanza() { return monedas >= precio() && materiales >= precioMateriales(); }
@@ -66,7 +77,7 @@ class ItemTienda {
     else if (tipo == T_MUNICION) jugador.municion = min(jugador.municionMax, jugador.municion + 30);
     else if (tipo == T_CURA) jugador.vida = min(jugador.vidaMax, jugador.vida + 50);
     else if (tipo == T_REPARAR) torre.vida = min(torre.vidaMax, torre.vida + 150);
-    else if (tipo == T_MADERA) madera += 150;
+    else if (tipo == T_MADERA) madera = min(MADERA_MAXIMA, madera + CANTIDAD_COMPRA_MADERA);
     else torre.mejorar();
   }
 }

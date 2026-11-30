@@ -10,7 +10,10 @@ ArrayList<Torre> torres = new ArrayList<Torre>();
 ArrayList<Drop> drops = new ArrayList<Drop>();
 ArrayList<Barrera> barreras = new ArrayList<Barrera>();
 boolean modoBarrera = false, oleadaConJefe = false;
-float madera = 300;   // largo de barrera disponible (px)
+final float MADERA_MAXIMA = 600;
+final float MADERA_INICIAL = 300;
+final float CANTIDAD_COMPRA_MADERA = 150;
+float madera = MADERA_INICIAL;
 TorreCentral torre;   // null cuando fue destruida
 Tienda tienda;
 SistemaParticulas particulas = new SistemaParticulas();
@@ -49,7 +52,7 @@ void setup() {
 
 void nuevaPartida() {
   zombies.clear(); balas.clear(); torres.clear(); drops.clear(); barreras.clear(); particulas.lista.clear();
-  modoBarrera = false; esperarSoltar = false; madera = 300; oleadaConJefe = false;
+  modoBarrera = false; esperarSoltar = false; inicioMantenerConstruccion = -1; construccionRealizada = false; madera = MADERA_INICIAL; oleadaConJefe = false;
   gastoT = 0; dineroFlashT = 0;
   iniciarCampo();
   crearFondo();
@@ -314,13 +317,13 @@ void dibujarPanelControles() {
 
   String teclaBarrera = str(Character.toUpperCase(jugador.controles.get("barrera")));
   String linea3 = modoBarrera
-    ? "CLICK IZQ.: colocar bloque de 8x8   |   COSTO: 8 de madera por bloque   |   " + teclaBarrera + ": salir del modo barrera"
+    ? "MANTENE " + Character.toUpperCase(TECLA_CONSTRUIR_BARRERA) + " 0,5 s: colocar bloque   |   COSTO: " + round(COSTO_BARRERA_MADERA) + " madera   |   " + teclaBarrera + ": salir del modo barrera"
     : "CLICK IZQ.: disparar   |   CLICK DER.: construir torreta ($" + COSTO_TORRE + ")   |   " + teclaBarrera + ": modo barrera";
   texto(linea3, width/2, centroY + 24, round(tam), color(255, 225, 165), CENTER);
 
   String estadoArma = "ARMA: " + jugador.arma.nombre
     + (jugador.armas.size() > 1 ? "  [1-" + jugador.armas.size() + "]" : "")
-    + "     MADERA: " + round(madera);
+    + "     MADERA: " + round(madera) + "/" + round(MADERA_MAXIMA);
   if (modoBarrera) estadoArma += "     GRILLA " + CELDA + "x" + CELDA;
   texto(estadoArma, width/2, centroY + 47, max(11, round(tam - 1)), color(205, 215, 205), CENTER);
 }
@@ -512,7 +515,7 @@ void keyPressed() {
   else if(k=='p' && estado==PAUSA) estado=JUEGO;
   if(estado==FIN && enter) { estado=MENU; baseDatos.partidaActualId=""; return; }
   Boolean yaApretada=teclas.get(k); boolean nueva=yaApretada==null || !yaApretada;
-  if(estado==JUEGO && k==jugador.controles.get("torre") && nueva) jugador.alternarTorre();
+  if(estado==JUEGO && k==jugador.controles.get("torre") && nueva && !modoBarrera) jugador.alternarTorre();
   if(estado==JUEGO && k==jugador.controles.get("saltar") && nueva) jugador.saltar();
   if(estado==JUEGO && k==jugador.controles.get("alcance") && nueva)
     mostrarAlcanceTorreta = !mostrarAlcanceTorreta;
@@ -524,7 +527,7 @@ void keyPressed() {
     jugador.equipar(k-'1');
     if(estado==TIENDA) baseDatos.guardarPartida(false);
   }
-  if(estado==JUEGO && k==jugador.controles.get("barrera") && nueva) { modoBarrera=!modoBarrera; esperarSoltar=mousePressed; }
+  if(estado==JUEGO && k==jugador.controles.get("barrera") && nueva) { modoBarrera=!modoBarrera; esperarSoltar=mousePressed; inicioMantenerConstruccion=-1; construccionRealizada=false; }
   teclas.put(k,true);
 }
 void keyReleased() { if (key != CODED) teclas.put(Character.toLowerCase(key), false); }
