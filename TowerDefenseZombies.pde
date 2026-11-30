@@ -168,10 +168,13 @@ void actualizarReconstruccionTorre() {
   materiales -= costo;
   torre = new TorreCentral(width/2, CENTRO_Y);
   torre.nivel = nivelTorreGuardado;
+  torre.iniciarAnimacionConstruccion();
   torre.vidaMax = 600 + (torre.nivel - 1) * 200; torre.vida = torre.vidaMax;
   inicioReconstruccionTorre = -1;
   avisoReconstruccion = "Torre reconstruida"; avisoReconstruccionT = 90;
   particulas.emitir(torre.pos, 35, color(190, 200, 210), 1, 4, 5, 45, 0, PI);
+  particulas.emitir(torre.pos, 42, color(255, 215, 105), 1.2, 5.2, 4, 42, 0, TWO_PI);
+  particulas.emitir(torre.pos, 22, color(255, 250, 215), 0.8, 3.8, 3, 34, 0, TWO_PI);
 }
 
 void mancha(PVector p) {
@@ -194,6 +197,7 @@ void dibujarJuego() {
   translate(random(-shake, shake), random(-shake, shake)); shake *= 0.85;
   image(fondo, 0, 0);
   if (estado == JUEGO && modoBarrera) dibujarGrillaBarrera();
+  if (torre == null) dibujarContornoGuiaTorre();
   for (Drop d : drops) d.mostrar();
   for (Barrera b : barreras) b.mostrar();
   if (torre != null) torre.mostrar();
