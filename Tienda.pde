@@ -3,13 +3,15 @@ final int T_ARMA = 0, T_MUNICION = 1, T_CURA = 2, T_REPARAR = 3, T_MEJORAR = 4, 
 final float FACTOR_COSTO_TORRE = 1.35;
 final float FACTOR_MATERIALES_TORRE = 1.22;
 
+int nivelTorreActual() { return torre != null ? torre.nivel : nivelTorreGuardado; }
+
 int precioMejoraTorre() {
-  double valor = 120.0 * Math.pow(FACTOR_COSTO_TORRE, max(0, torre.nivel - 1));
+  double valor = 120.0 * Math.pow(FACTOR_COSTO_TORRE, max(0, nivelTorreActual() - 1));
   return (int) Math.min((double) Integer.MAX_VALUE, Math.ceil(valor));
 }
 
 int materialesMejoraTorre() {
-  double valor = Math.pow(FACTOR_MATERIALES_TORRE, max(1, torre.nivel));
+  double valor = Math.pow(FACTOR_MATERIALES_TORRE, max(1, nivelTorreActual()));
   return (int) Math.min((double) Integer.MAX_VALUE, Math.ceil(valor));
 }
 
