@@ -1,8 +1,7 @@
 // Barreras construidas como bloques individuales alineados con la grilla de navegación.
 
 final float HUECO = 32;
-final int TIEMPO_MANTENER_CONSTRUIR_MS = 500;
-final char TECLA_CONSTRUIR_BARRERA = 'e';
+boolean esperarSoltar = false; // compatibilidad con partidas guardadas antiguas
 final float COSTO_BARRERA_MADERA = CELDA;
 
 class Barrera extends Entidad {
@@ -84,9 +83,9 @@ class Barrera extends Entidad {
 }
 
 // --- Construcción por bloques: se permite arrastrar, pero cada celda admite uno solo. ---
-boolean esperarSoltar = false;
-int inicioMantenerConstruccion = -1;
-boolean construccionRealizada = false;
+boolean esperarSoltar = false; // compatibilidad con partidas guardadas antiguas
+int ultimaColumnaBarrera = -1;
+int ultimaFilaBarrera = -1;
 String avisoBarrera = "";
 int avisoBarreraT = 0;
 
@@ -97,6 +96,8 @@ String motivoInvalido(int columna, int fila) {
   PVector centro = new PVector(x0 + CELDA/2.0, y0 + CELDA/2.0);
   if (torre != null && PVector.dist(centro, torre.pos) < torre.radio + HUECO)
     return "Muy cerca de la torre";
+  if (torre == null && PVector.dist(centro, new PVector(width/2.0, CENTRO_Y)) < 58 + CELDA)
+    return "Espacio reservado para reconstruir la torre";
   for (Torre t : torres)
     if (PVector.dist(centro, t.pos) < t.radio + HUECO) return "Muy cerca de una torreta";
   if (PVector.dist(centro, jugador.pos) < jugador.radio + CELDA)
@@ -119,20 +120,14 @@ void avisar(String s) {
 
 void construirBarrera() {
   if (avisoBarreraT > 0) avisoBarreraT--;
-  Boolean mantener = teclas.get(TECLA_CONSTRUIR_BARRERA);
-  if (mantener == null || !mantener) {
-    inicioMantenerConstruccion = -1;
-    construccionRealizada = false;
+  if (!mousePressed || mouseButton != LEFT) {
+    ultimaColumnaBarrera = -1; ultimaFilaBarrera = -1;
     return;
   }
-  if (construccionRealizada) return;
-  if (inicioMantenerConstruccion < 0) inicioMantenerConstruccion = millis();
-  if (millis() - inicioMantenerConstruccion < TIEMPO_MANTENER_CONSTRUIR_MS) return;
-  construccionRealizada = true;
-  inicioMantenerConstruccion = -1;
-
   int columna = floor(mouseX / (float) CELDA);
   int fila = floor(mouseY / (float) CELDA);
+  if (columna == ultimaColumnaBarrera && fila == ultimaFilaBarrera) return;
+  ultimaColumnaBarrera = columna; ultimaFilaBarrera = fila;
   if (hayBarreraEnCelda(columna, fila)) { avisar("Bloque ocupado"); return; }
   if (madera < COSTO_BARRERA_MADERA) { avisar("Sin madera"); return; }
 
@@ -143,6 +138,36 @@ void construirBarrera() {
   barreras.add(nueva);
   registrarBarrera(nueva);
   madera = max(0, madera - COSTO_BARRERA_MADERA);
+}
+
+// Comprueba si las barreras cerraron un contorno que aísla la celda central del exterior.
+boolean contornoTorreCompleto() {
+  if (bloqueada == null || cols <= 0 || filas <= 0) return false;
+  boolean[] visitada = new boolean[cols * filas];
+  int[] cola = new int[cols * filas];
+  int inicio = 0, fin = 0;
+  for (int x = 0; x < cols; x++) {
+    int a = indiceCelda(x, 0), b = indiceCelda(x, filas - 1);
+    if (a >= 0 && !bloqueada[a] && !visitada[a]) { visitada[a] = true; cola[fin++] = a; }
+    if (b >= 0 && !bloqueada[b] && !visitada[b]) { visitada[b] = true; cola[fin++] = b; }
+  }
+  for (int y = 0; y < filas; y++) {
+    int a = indiceCelda(0, y), b = indiceCelda(cols - 1, y);
+    if (a >= 0 && !bloqueada[a] && !visitada[a]) { visitada[a] = true; cola[fin++] = a; }
+    if (b >= 0 && !bloqueada[b] && !visitada[b]) { visitada[b] = true; cola[fin++] = b; }
+  }
+  int[] dx = {-1, 1, 0, 0}, dy = {0, 0, -1, 1};
+  while (inicio < fin) {
+    int actual = cola[inicio++], x = actual % cols, y = actual / cols;
+    for (int d = 0; d < 4; d++) {
+      int vecino = indiceCelda(x + dx[d], y + dy[d]);
+      if (vecino >= 0 && !bloqueada[vecino] && !visitada[vecino]) {
+        visitada[vecino] = true; cola[fin++] = vecino;
+      }
+    }
+  }
+  int centro = indiceCelda(floor((width/2.0) / CELDA), floor(CENTRO_Y / (float) CELDA));
+  return centro >= 0 && !visitada[centro];
 }
 
 // La grilla se rasteriza una sola vez y después se dibuja como una imagen.
