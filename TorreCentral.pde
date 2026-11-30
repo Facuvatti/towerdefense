@@ -10,7 +10,7 @@ class TorreCentral extends Entidad {
   void mover() {}   // estructura fija: no se mueve
 
   void mejorar() {   // cada nivel: +200 vida maxima y la repara 200
-    nivel++; vidaMax += 200; vida = min(vidaMax, vida + 200);
+    nivel++; nivelTorreGuardado = nivel; vidaMax += 200; vida = min(vidaMax, vida + 200);
     particulas.emitir(pos, 30, color(255, 220, 80), 1, 4, 5, 40, 0, PI);
   }
 
@@ -34,7 +34,7 @@ class TorreCentral extends Entidad {
       fill(40); rect(sx, sy - 8, 2, 16);
       fill(banderas[indiceBandera]); rect(sx + 5, sy - 13, 9, 6);
     }
-    fill(lerpColor(piedra, color(255), materiales >= materialesMejoraTorre() ? 0.85 : 0.12));
+    fill(lerpColor(piedra, color(255), 0.12));
     rect(0, 0, 42, 42);   // plataforma
     fill(84, 62, 42); rect(0, 0, 30, 30);                             // piso de madera
     fill(66, 48, 32); rect(0, -7, 30, 2); rect(0, 7, 30, 2);
