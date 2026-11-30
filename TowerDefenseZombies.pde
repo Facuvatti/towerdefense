@@ -499,10 +499,10 @@ void dibujarRanking(boolean general) {
 void dibujarIdentidad() {
   background(13,20,18);
   texto("¿QUIÉN ESTÁ JUGANDO?",width/2,height*0.30,38,color(150,220,120),CENTER);
-  texto("Escribí tu nombre y presioná ENTER",width/2,height*0.41,19,color(220),CENTER);
+  texto(rankingPersonalPendiente ? "Escribí tu nombre de jugador para consultar el ranking" : "Escribí tu nombre y presioná ENTER",width/2,height*0.41,19,color(220),CENTER);
   rectMode(CENTER); stroke(130,170,120); fill(30,45,35); rect(width/2,height*0.52,min(420,width*0.75),58); noStroke();
   texto(entradaJugador+"_",width/2,height*0.52,25,color(255),CENTER);
-  texto("Las partidas y puntajes quedan asociados a este jugador.",width/2,height*0.64,15,color(170),CENTER);
+  texto(rankingPersonalPendiente ? "Usá el mismo nombre con el que jugaste tus partidas anteriores." : "Las partidas y puntajes quedan asociados a este jugador.",width/2,height*0.64,15,color(170),CENTER);
   texto("ESC: volver al menú",width/2,height*0.78,14,color(150),CENTER);
 }
 
