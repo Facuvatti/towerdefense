@@ -183,7 +183,7 @@ class BaseDatos {
         "  SELECT p2.id FROM puntajes p2 WHERE p2.jugador = p.jugador " +
         "  ORDER BY p2.puntaje DESC, p2.oleada DESC, p2.fecha ASC, p2.id ASC LIMIT 1" +
         ") " +
-        "ORDER BY p.puntaje DESC, p.oleada DESC, p.fecha ASC, p.jugador COLLATE NOCASE ASC LIMIT 100"
+        "ORDER BY p.puntaje DESC, p.oleada DESC, p.fecha ASC, p.jugador COLLATE NOCASE ASC"
       );
       rs = ps.executeQuery();
       while (rs.next()) {
