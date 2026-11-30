@@ -31,8 +31,8 @@ class TorreCentral extends Entidad {
       float transcurrido = millis() - inicioAnimacionConstruccion;
       progresoConstruccion = constrain(transcurrido / 1050.0, 0, 1);
       // Arranca pequeña, rebota por encima del tamaño normal y se asienta.
-      escalaConstruccion = 0.68 + 0.32 * progresoConstruccion
-        + 0.20 * sin(progresoConstruccion * PI * 2.2) * (1 - progresoConstruccion);
+      escalaConstruccion = 1 - 0.32 * exp(-progresoConstruccion * 5.0)
+        * cos(progresoConstruccion * PI * 2.5);
       pulsoBrillo = (1 - progresoConstruccion) * (0.55 + 0.45 * sin(transcurrido * 0.035));
       if (progresoConstruccion >= 1) inicioAnimacionConstruccion = -1;
     }
