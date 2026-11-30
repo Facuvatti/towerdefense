@@ -10,6 +10,11 @@ ArrayList<Torre> torres = new ArrayList<Torre>();
 ArrayList<Drop> drops = new ArrayList<Drop>();
 ArrayList<Barrera> barreras = new ArrayList<Barrera>();
 boolean modoBarrera = false, oleadaConJefe = false;
+final char TECLA_RECONSTRUIR_TORRE = 'e';
+final int TIEMPO_RECONSTRUIR_TORRE_MS = 500;
+int inicioReconstruccionTorre = -1, nivelTorreGuardado = 1;
+String avisoReconstruccion = "";
+int avisoReconstruccionT = 0;
 final float MADERA_MAXIMA = 600;
 final float MADERA_INICIAL = 300;
 final float CANTIDAD_COMPRA_MADERA = 150;
@@ -46,13 +51,14 @@ void setup() {
   crearCatalogo();
   baseDatos.cargarArmasCreadasEnCatalogo();
   torre = new TorreCentral(width/2, CENTRO_Y);
+  nivelTorreGuardado = 1;
   jugador = new Jugador(width/2, CENTRO_Y + 70);
   tienda = new Tienda();
 }
 
 void nuevaPartida() {
   zombies.clear(); balas.clear(); torres.clear(); drops.clear(); barreras.clear(); particulas.lista.clear();
-  modoBarrera = false; esperarSoltar = false; inicioMantenerConstruccion = -1; construccionRealizada = false; madera = MADERA_INICIAL; oleadaConJefe = false;
+  modoBarrera = false; ultimaColumnaBarrera = -1; ultimaFilaBarrera = -1; inicioReconstruccionTorre = -1; nivelTorreGuardado = 1; madera = MADERA_INICIAL; oleadaConJefe = false;
   gastoT = 0; dineroFlashT = 0;
   iniciarCampo();
   crearFondo();
@@ -119,12 +125,14 @@ void actualizarJuego() {
   for (int i = torres.size()-1; i >= 0; i--) {
     if (torres.get(i).murio()) { particulas.explosion(torres.get(i).pos); shake = 8; torres.remove(i); }
   }
-  if (torre != null && torre.murio()) {   // cae la torre central: el jugador baja y no puede volver
+  if (torre != null && torre.murio()) {   // conserva el nivel para reconstruir la torre
+    nivelTorreGuardado = torre.nivel;
     if (jugador.enTorre) jugador.bajar();
     particulas.explosion(torre.pos); particulas.explosion(torre.pos);
     escombros(torre.pos); shake = 14; avisoT = 180;
-    torre = null;
+    torre = null; inicioReconstruccionTorre = -1;
   }
+  actualizarReconstruccionTorre();
   particulas.actualizar();
   if (jugador.murio() && estado != FIN) { estado = FIN; particulas.explosion(jugador.pos); shake = 12; baseDatos.guardarPartida(true); }
   if (estado == JUEGO && frameCount % 120 == 0) baseDatos.guardarPartida(false);
@@ -141,6 +149,24 @@ void actualizarJuego() {
   }
   if (bannerT > 0) bannerT--;
   if (avisoT > 0) avisoT--;
+}
+
+void actualizarReconstruccionTorre() {
+  if (torre != null || estado != JUEGO) { inicioReconstruccionTorre = -1; return; }
+  Boolean mantener = teclas.get(TECLA_RECONSTRUIR_TORRE);
+  if (mantener == null || !mantener) { inicioReconstruccionTorre = -1; return; }
+  if (!contornoTorreCompleto()) { inicioReconstruccionTorre = -1; avisoReconstruccion = "Completa el contorno de barreras"; avisoReconstruccionT = 2; return; }
+  int costo = materialesMejoraTorre();
+  if (materiales < costo) { inicioReconstruccionTorre = -1; avisoReconstruccion = "Faltan materiales para reconstruir"; avisoReconstruccionT = 2; return; }
+  if (inicioReconstruccionTorre < 0) inicioReconstruccionTorre = millis();
+  if (millis() - inicioReconstruccionTorre < TIEMPO_RECONSTRUIR_TORRE_MS) return;
+  materiales -= costo;
+  torre = new TorreCentral(width/2, CENTRO_Y);
+  torre.nivel = nivelTorreGuardado;
+  torre.vidaMax = 600 + (torre.nivel - 1) * 200; torre.vida = torre.vidaMax;
+  inicioReconstruccionTorre = -1;
+  avisoReconstruccion = "Torre reconstruida"; avisoReconstruccionT = 90;
+  particulas.emitir(torre.pos, 35, color(190, 200, 210), 1, 4, 5, 45, 0, PI);
 }
 
 void mancha(PVector p) {
@@ -223,8 +249,18 @@ void previsualizarTorre() {
   if (animando) vistaTorreT--;
 }
 
-void indicadorTorre() {   // aviso de la tecla para subir/bajar
+void indicadorTorre() {
   if (jugador.sinBalasT > 0) texto("SIN BALAS", jugador.pos.x, jugador.pos.y - 32, 12, color(255, 90, 80), CENTER);
+  if (torre == null) {
+    int requerido = materialesMejoraTorre();
+    color c = materiales >= requerido ? color(120, 255, 145) : color(220);
+    texto("MAT " + materiales + "/" + requerido, width/2, CENTRO_Y + 82, 14, c, CENTER);
+    String instruccion = "MANTENE E 0,5 s: reconstruir torre";
+    if (avisoReconstruccionT > 0 && avisoReconstruccion.length() > 0) instruccion = avisoReconstruccion;
+    texto(instruccion, width/2, CENTRO_Y + 101, 12, avisoReconstruccionT > 0 ? color(255, 210, 120) : color(235), CENTER);
+    if (avisoReconstruccionT > 0) avisoReconstruccionT--;
+    return;
+  }
   String tecla = str(Character.toUpperCase(jugador.controles.get("torre")));
   if (jugador.enTorre)
     texto(tecla + ": bajar   " + Character.toUpperCase(jugador.controles.get("tienda")) + ": tienda",
@@ -317,7 +353,7 @@ void dibujarPanelControles() {
 
   String teclaBarrera = str(Character.toUpperCase(jugador.controles.get("barrera")));
   String linea3 = modoBarrera
-    ? "MANTENE " + Character.toUpperCase(TECLA_CONSTRUIR_BARRERA) + " 0,5 s: colocar bloque   |   COSTO: " + round(COSTO_BARRERA_MADERA) + " madera   |   " + teclaBarrera + ": salir del modo barrera"
+    ? "CLICK IZQ. / ARRASTRA: colocar bloque   |   COSTO: " + round(COSTO_BARRERA_MADERA) + " madera   |   " + teclaBarrera + ": salir del modo barrera"
     : "CLICK IZQ.: disparar   |   CLICK DER.: construir torreta ($" + COSTO_TORRE + ")   |   " + teclaBarrera + ": modo barrera";
   texto(linea3, width/2, centroY + 24, round(tam), color(255, 225, 165), CENTER);
 
@@ -459,7 +495,7 @@ void mouseDragged() {
       trazoActualEditor.get(trazoActualEditor.size()-1).y)>2) trazoActualEditor.add(new PVector(mouseX,mouseY));
   }
 }
-void mouseReleased() { if(estado==EDITOR) trazoActualEditor=null; }
+void mouseReleased() { if(estado==EDITOR) trazoActualEditor=null; ultimaColumnaBarrera=-1; ultimaFilaBarrera=-1; }
 void keyPressed() {
   if (key == ESC && estado == JUEGO || estado == PAUSA || estado == FIN) {key = 0; estado = MENU;}
   boolean enter=(key==ENTER || key==RETURN); char k=Character.toLowerCase(key);
@@ -515,7 +551,7 @@ void keyPressed() {
   else if(k=='p' && estado==PAUSA) estado=JUEGO;
   if(estado==FIN && enter) { estado=MENU; baseDatos.partidaActualId=""; return; }
   Boolean yaApretada=teclas.get(k); boolean nueva=yaApretada==null || !yaApretada;
-  if(estado==JUEGO && k==jugador.controles.get("torre") && nueva && !modoBarrera) jugador.alternarTorre();
+  if(estado==JUEGO && torre != null && k==jugador.controles.get("torre") && nueva && !modoBarrera) jugador.alternarTorre();
   if(estado==JUEGO && k==jugador.controles.get("saltar") && nueva) jugador.saltar();
   if(estado==JUEGO && k==jugador.controles.get("alcance") && nueva)
     mostrarAlcanceTorreta = !mostrarAlcanceTorreta;
@@ -527,7 +563,7 @@ void keyPressed() {
     jugador.equipar(k-'1');
     if(estado==TIENDA) baseDatos.guardarPartida(false);
   }
-  if(estado==JUEGO && k==jugador.controles.get("barrera") && nueva) { modoBarrera=!modoBarrera; esperarSoltar=mousePressed; inicioMantenerConstruccion=-1; construccionRealizada=false; }
+  if(estado==JUEGO && k==jugador.controles.get("barrera") && nueva) { modoBarrera=!modoBarrera; ultimaColumnaBarrera=-1; ultimaFilaBarrera=-1; }
   teclas.put(k,true);
 }
 void keyReleased() { if (key != CODED) teclas.put(Character.toLowerCase(key), false); }
