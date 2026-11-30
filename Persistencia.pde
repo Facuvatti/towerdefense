@@ -139,6 +139,69 @@ class BaseDatos {
     guardarArchivo();
   }
 
+  // Historial de mejores partidas del jugador activo (una fila por partida finalizada).
+  ArrayList<JSONObject> rankingPersonal(String nombre) {
+    ArrayList<JSONObject> ranking = new ArrayList<JSONObject>();
+    if (conexion == null || nombre == null || nombre.trim().length() == 0) return ranking;
+    PreparedStatement ps = null;
+    ResultSet rs = null;
+    try {
+      ps = conexion.prepareStatement(
+        "SELECT puntaje, oleada, fecha FROM puntajes " +
+        "WHERE jugador = ? ORDER BY puntaje DESC, oleada DESC, fecha ASC, id ASC LIMIT 25"
+      );
+      ps.setString(1, nombre.trim());
+      rs = ps.executeQuery();
+      while (rs.next()) {
+        JSONObject fila = new JSONObject();
+        fila.setInt("puntaje", rs.getInt("puntaje"));
+        fila.setInt("oleada", rs.getInt("oleada"));
+        fila.setString("fecha", rs.getString("fecha"));
+        ranking.add(fila);
+      }
+    } catch (Exception e) {
+      println("Error consultando ranking personal: " + e.getMessage());
+    } finally {
+      try { if (rs != null) rs.close(); } catch (Exception ignored) {}
+      try { if (ps != null) ps.close(); } catch (Exception ignored) {}
+    }
+    return ranking;
+  }
+
+  // Ranking general: solo el mejor resultado de cada jugador.
+  ArrayList<JSONObject> rankingGeneral() {
+    ArrayList<JSONObject> ranking = new ArrayList<JSONObject>();
+    if (conexion == null) return ranking;
+    PreparedStatement ps = null;
+    ResultSet rs = null;
+    try {
+      ps = conexion.prepareStatement(
+        "SELECT p.jugador, p.puntaje, p.oleada, p.fecha " +
+        "FROM puntajes p " +
+        "WHERE p.id = (" +
+        "  SELECT p2.id FROM puntajes p2 WHERE p2.jugador = p.jugador " +
+        "  ORDER BY p2.puntaje DESC, p2.oleada DESC, p2.fecha ASC, p2.id ASC LIMIT 1" +
+        ") " +
+        "ORDER BY p.puntaje DESC, p.oleada DESC, p.fecha ASC, p.jugador COLLATE NOCASE ASC LIMIT 100"
+      );
+      rs = ps.executeQuery();
+      while (rs.next()) {
+        JSONObject fila = new JSONObject();
+        fila.setString("jugador", rs.getString("jugador"));
+        fila.setInt("puntaje", rs.getInt("puntaje"));
+        fila.setInt("oleada", rs.getInt("oleada"));
+        fila.setString("fecha", rs.getString("fecha"));
+        ranking.add(fila);
+      }
+    } catch (Exception e) {
+      println("Error consultando ranking general: " + e.getMessage());
+    } finally {
+      try { if (rs != null) rs.close(); } catch (Exception ignored) {}
+      try { if (ps != null) ps.close(); } catch (Exception ignored) {}
+    }
+    return ranking;
+  }
+
   ArrayList<JSONObject> partidasActivas(String nombre) {
     ArrayList<JSONObject> r=new ArrayList<JSONObject>();
     JSONArray ps=datos.getJSONArray("partidas");
