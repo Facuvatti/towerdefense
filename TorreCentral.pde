@@ -45,7 +45,7 @@ class TorreCentral extends Entidad {
     noStroke(); strokeWeight(1);
     popMatrix();
     pushStyle();
-    fill(materiales >= materialesMejoraTorre() ? color(255) : color(220));
+    fill(materiales >= materialesMejoraTorre() ? color(120, 255, 145) : color(220));
     textAlign(CENTER, CENTER);
     textSize(11);
     text("MAT " + materiales + "/" + materialesMejoraTorre(), pos.x, pos.y + radio + 13);
