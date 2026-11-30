@@ -139,6 +139,65 @@ void construirBarrera() {
   madera = max(0, madera - COSTO_BARRERA_MADERA);
 }
 
+// Guía visual del perímetro recomendado para reconstruir la torre.
+void dibujarContornoGuiaTorre() {
+  if (torre != null || estado != JUEGO) return;
+
+  // El perímetro queda a 12 celdas del centro: las barreras no invaden
+  // el espacio reservado para la torre y se pueden colocar directamente encima.
+  int centroCol = floor((width / 2.0) / CELDA);
+  int centroFila = floor(CENTRO_Y / (float) CELDA);
+  int radioCeldas = 12;
+  int izquierda = centroCol - radioCeldas;
+  int derecha = centroCol + radioCeldas - 1;
+  int arriba = centroFila - radioCeldas;
+  int abajo = centroFila + radioCeldas - 1;
+
+  float pulso = 0.5 + 0.5 * sin(frameCount * 0.075);
+  int colocadas = 0;
+  int total = radioCeldas * 8;
+
+  pushStyle();
+  rectMode(CORNER);
+  for (int x = izquierda; x <= derecha; x++) {
+    int[] filasBorde = {arriba, abajo};
+    for (int y : filasBorde) {
+      boolean puesta = hayBarreraEnCelda(x, y);
+      if (puesta) colocadas++;
+      noStroke();
+      fill(puesta ? color(105, 255, 145, 105) : color(100, 225, 255, 22 + 18 * pulso));
+      rect(x * CELDA, y * CELDA, CELDA, CELDA);
+      stroke(puesta ? color(145, 255, 170, 230) : color(110, 225, 255, 115 + 95 * pulso));
+      strokeWeight(1);
+      noFill();
+      rect(x * CELDA + 0.5, y * CELDA + 0.5, CELDA - 1, CELDA - 1);
+    }
+  }
+  for (int y = arriba + 1; y < abajo; y++) {
+    int[] columnasBorde = {izquierda, derecha};
+    for (int x : columnasBorde) {
+      boolean puesta = hayBarreraEnCelda(x, y);
+      if (puesta) colocadas++;
+      noStroke();
+      fill(puesta ? color(105, 255, 145, 105) : color(100, 225, 255, 22 + 18 * pulso));
+      rect(x * CELDA, y * CELDA, CELDA, CELDA);
+      stroke(puesta ? color(145, 255, 170, 230) : color(110, 225, 255, 115 + 95 * pulso));
+      strokeWeight(1);
+      noFill();
+      rect(x * CELDA + 0.5, y * CELDA + 0.5, CELDA - 1, CELDA - 1);
+    }
+  }
+  popStyle();
+
+  pushStyle();
+  textAlign(CENTER, CENTER);
+  textSize(12);
+  fill(150, 235, 255, 170 + 75 * pulso);
+  text("CONTORNO DE RECONSTRUCCION  " + colocadas + "/" + total,
+    width / 2.0, arriba * CELDA - 13);
+  popStyle();
+}
+
 // Comprueba si las barreras cerraron un contorno que aísla la celda central del exterior.
 boolean contornoTorreCompleto() {
   if (bloqueada == null || cols <= 0 || filas <= 0) return false;
