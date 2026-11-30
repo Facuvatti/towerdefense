@@ -1,7 +1,6 @@
 // Barreras construidas como bloques individuales alineados con la grilla de navegación.
 
 final float HUECO = 32;
-boolean esperarSoltar = false; // compatibilidad con partidas guardadas antiguas
 final float COSTO_BARRERA_MADERA = CELDA;
 
 class Barrera extends Entidad {
