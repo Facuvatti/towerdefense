@@ -215,6 +215,7 @@ class BaseDatos {
     p.setString("estado",finalizada?"FINALIZADA":"ACTIVA"); p.setString("actualizada",fecha());
     p.setInt("oleada",oleada); p.setInt("puntaje",puntaje); p.setInt("monedas",monedas);
     p.setInt("materiales",materiales); p.setFloat("madera",madera);
+    p.setInt("nivelTorreGuardado", torre != null ? torre.nivel : nivelTorreGuardado);
     p.setInt("cuentaAtras",cuentaAtras); p.setBoolean("oleadaConJefe",oleadaConJefe);
 
     JSONObject j=new JSONObject();
@@ -313,6 +314,7 @@ class BaseDatos {
     partidaActualId=p.getString("id",""); jugadorActual=p.getString("jugador",jugadorActual);
     oleada=p.getInt("oleada",0); puntaje=p.getInt("puntaje",0); monedas=p.getInt("monedas",150);
     materiales=p.getInt("materiales",0); madera=p.getFloat("madera",300);
+    nivelTorreGuardado=p.getInt("nivelTorreGuardado",1);
     cuentaAtras=p.getInt("cuentaAtras",180); oleadaConJefe=p.getBoolean("oleadaConJefe",false);
 
     zombies.clear(); balas.clear(); torres.clear(); drops.clear(); barreras.clear(); particulas.lista.clear();
@@ -322,7 +324,7 @@ class BaseDatos {
     if(tc==null || p.getBoolean("torreCentralDestruida",false)) torre=null;
     else {
       torre=new TorreCentral(tc.getFloat("x",width/2),tc.getFloat("y",CENTRO_Y));
-      torre.vidaMax=tc.getInt("vidaMax",600); torre.vida=tc.getInt("vida",torre.vidaMax); torre.nivel=tc.getInt("nivel",1);
+      torre.vidaMax=tc.getInt("vidaMax",600); torre.vida=tc.getInt("vida",torre.vidaMax); torre.nivel=tc.getInt("nivel",1); nivelTorreGuardado=torre.nivel;
     }
 
     JSONObject j=p.getJSONObject("jugadorEstado");
