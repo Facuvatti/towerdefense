@@ -7,12 +7,16 @@ class Jugador extends Entidad {
   ArrayList<Arma> armas = new ArrayList<Arma>();   // armas compradas
   Arma arma;                                       // arma equipada
   int cooldownTorre = 700, ultimoCambioTorre = -10000;   // cooldown para subir/bajar (ms)
-  final int DURACION_SALTO = 240;
+  final int DURACION_SALTO = 200;
+  final int COOLDOWN_SALTO = 200;
   final float DISTANCIA_MAXIMA_SALTO = CELDA * 7;
   final float PASO_BUSQUEDA_SALTO = 1.0;
-  int inicioSaltoMs = -1, finSaltoMs = -1;
+  int inicioSaltoMs = -1, finSaltoMs = -1, ultimoSaltoMs = -10000;
+  int duracionActualSaltoMs = DURACION_SALTO;
+  boolean saltoConDestino = false;
   PVector origenSalto = new PVector();
   PVector destinoSalto = new PVector();
+  PVector direccionSalto = new PVector(1, 0);
 
   Jugador(float x, float y) {
     super(x, y, 11, 100, 0, 140);
@@ -33,7 +37,10 @@ class Jugador extends Entidad {
     pos.set(x, y); vel.mult(0); vida = vidaMax; ultimoAtaque = 0;
     enTorre = false; ultimoCambioTorre = -10000;
     inicioSaltoMs = finSaltoMs = -1;
+    ultimoSaltoMs = -10000; duracionActualSaltoMs = DURACION_SALTO;
+    saltoConDestino = false;
     origenSalto.set(x, y); destinoSalto.set(x, y);
+    direccionSalto.set(1, 0);
     municion = 60; sinBalasT = 0;
     armas.clear(); armas.add(catalogo.get(0)); equipar(0);
   }
@@ -41,7 +48,8 @@ class Jugador extends Entidad {
   // --- Salto sobre barreras ---
   boolean estaSaltando() { return inicioSaltoMs >= 0; }
 
-  // Usa la entrada actual; si no hay teclas pulsadas, conserva la direccion de la velocidad.
+  // Prioriza las teclas, luego la velocidad y finalmente hacia donde apunta el jugador.
+  // Esto permite saltar incluso estando quieto.
   PVector direccionMovimiento() {
     PVector dir = new PVector(
       entrada("derecha") - entrada("izquierda"),
@@ -49,7 +57,8 @@ class Jugador extends Entidad {
     );
     if (dir.magSq() > 0) return dir.normalize();
     if (vel.magSq() > 0.04) return vel.copy().normalize();
-    return null;
+    if (apuntado.magSq() > 0.001) return apuntado.copy().normalize();
+    return new PVector(1, 0);
   }
 
   // Comprueba el circulo completo del jugador contra las barreras, no solamente su centro.
@@ -106,24 +115,35 @@ class Jugador extends Entidad {
   }
 
   void saltar() {
-    if (enTorre || estaSaltando()) return;
-    PVector dir = direccionMovimiento();
-    if (dir == null) return;
+    if (enTorre || estaSaltando() || millis() - ultimoSaltoMs < COOLDOWN_SALTO) return;
 
+    PVector dir = direccionMovimiento();
     PVector destino = buscarDestinoSalto(dir);
-    if (destino == null) return; // no hay una zona segura dentro del alcance
 
     origenSalto.set(pos);
-    destinoSalto.set(destino);
+    direccionSalto.set(dir);
+    // Si hay una barrera en el recorrido, se calcula un aterrizaje seguro.
+    // Si no la hay, se ejecuta un salto normal y se conserva el movimiento.
+    saltoConDestino = destino != null;
+    if (saltoConDestino) {
+      destinoSalto.set(destino);
+      vel.mult(0);
+      acc.mult(0);
+    } else {
+      destinoSalto.set(pos);
+    }
+
     inicioSaltoMs = millis();
-    finSaltoMs = inicioSaltoMs + DURACION_SALTO;
-    vel.mult(0);
-    acc.mult(0);
+    ultimoSaltoMs = inicioSaltoMs;
+    duracionActualSaltoMs = DURACION_SALTO;
+    finSaltoMs = inicioSaltoMs + duracionActualSaltoMs;
   }
 
-  // Interpolacion suave: el jugador recorre una trayectoria fija y aterriza en el punto validado.
+  // Interpolacion suave para el salto que atraviesa una barrera.
   void actualizarSalto() {
-    float progreso = constrain((millis() - inicioSaltoMs) / (float) DURACION_SALTO, 0, 1);
+    float progreso = constrain(
+      (millis() - inicioSaltoMs) / (float) duracionActualSaltoMs, 0, 1
+    );
     float suave = progreso * progreso * (3 - 2 * progreso);
     pos.set(
       lerp(origenSalto.x, destinoSalto.x, suave),
@@ -133,9 +153,31 @@ class Jugador extends Entidad {
     if (progreso >= 1) {
       pos.set(destinoSalto);
       inicioSaltoMs = finSaltoMs = -1;
+      saltoConDestino = false;
       vel.mult(0);
       acc.mult(0);
     }
+  }
+
+  // Si el jugador cambia de direccion en el aire y alcanza una barrera,
+  // se convierte el salto libre en un cruce con aterrizaje seguro.
+  boolean corregirCruceDuranteSalto() {
+    if (!seSolapaConBarrera(pos)) return false;
+    PVector dir = direccionMovimiento();
+    PVector salida = buscarDestinoSalto(dir);
+    if (salida == null) return false;
+
+    int restante = max(60, finSaltoMs - millis());
+    origenSalto.set(pos);
+    destinoSalto.set(salida);
+    inicioSaltoMs = millis();
+    duracionActualSaltoMs = restante;
+    finSaltoMs = inicioSaltoMs + restante;
+    saltoConDestino = true;
+    vel.mult(0);
+    acc.mult(0);
+    actualizarSalto();
+    return true;
   }
 
   float alturaSalto() {
@@ -173,7 +215,7 @@ class Jugador extends Entidad {
 
   void actualizar() {
     if (sinBalasT > 0) sinBalasT--;
-    if (!enTorre && !estaSaltando()) {   // durante el salto se respeta la trayectoria calculada
+    if (!enTorre && !(estaSaltando() && saltoConDestino)) {
       PVector dir = new PVector(entrada("derecha") - entrada("izquierda"), entrada("abajo") - entrada("arriba"));
       if (dir.magSq() > 0) { dir.normalize().mult(0.75); acc.add(dir); }
     }
@@ -184,12 +226,32 @@ class Jugador extends Entidad {
 
     if (enTorre) { pos.set(torre.pos); vel.mult(0); acc.mult(0); return; }
 
-    if (estaSaltando()) {
+    if (estaSaltando() && saltoConDestino) {
       actualizarSalto();
-      if (estaSaltando()) return; // no se aplican empujones de barreras durante el recorrido
+      if (estaSaltando()) return;
+    } else {
+      // En un salto libre se conserva el movimiento normal, como en la version original.
+      super.actualizar();
+
+      if (estaSaltando() && !saltoConDestino) {
+        if (corregirCruceDuranteSalto()) {
+          if (estaSaltando()) return;
+        }
+
+        if (estaSaltando() && millis() >= finSaltoMs) {
+          inicioSaltoMs = finSaltoMs = -1;
+          saltoConDestino = false;
+        } else if (estaSaltando()) {
+          // Mientras esta en el aire no se aplican empujones de barreras.
+          if (torre != null && colision(torre)) separarDe(torre);
+          for (Torre t : torres) if (colision(t)) separarDe(t);
+          pos.x = constrain(pos.x, radio, width - radio);
+          pos.y = constrain(pos.y, radio + 46, height - radio);
+          return;
+        }
+      }
     }
 
-    super.actualizar();
     int celdaX = floor(pos.x / (float) CELDA);
     int celdaY = floor(pos.y / (float) CELDA);
     int rango = ceil(radio / CELDA) + 1;
