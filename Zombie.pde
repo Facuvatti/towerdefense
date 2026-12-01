@@ -17,6 +17,7 @@ class Zombie extends Entidad {
   String creacionId = "";
   boolean puedeSaltar = false;
   boolean volador = false;
+  boolean potenciado = false;
   int inicioSaltoMs = -1, finSaltoMs = -1, duracionSaltoActualMs = TIEMPO_SALTO_BARRERA;
   CaminoZombie camino = new CaminoZombie();
   Entidad objetivoRuta = null;
@@ -42,6 +43,16 @@ class Zombie extends Entidad {
     cuerpo = def.getInt("tinte", color(130,205,115));
     puedeSaltar = def.getBoolean("puedeSaltar", false);
     volador = def.getBoolean("volador", false);
+  }
+
+  void potenciar() {
+    if (potenciado) return;
+    potenciado = true;
+    vidaMax = round(vidaMax * 1.30);
+    vida = min(vidaMax, vida + round(vidaMax * 0.30));
+    dano = max(1, round(dano * 1.25));
+    velMax *= 1.20;
+    acel *= 1.20;
   }
 
   // Se evalua en cada frame cual es el objetivo mas cercano al centro del zombie.
@@ -204,6 +215,10 @@ class Zombie extends Entidad {
     ellipse(0, 4, s*2.2, s*1.4);   // sombra: permanece en el suelo
     translate(0, -elevacion);
     rotate(angulo);
+    if (potenciado) {
+      noFill(); stroke(195, 95, 255, 190 + sin(frameCount * 0.12) * 55);
+      strokeWeight(2.5); ellipse(0, 0, s * 2.65, s * 2.65); noStroke();
+    }
     if (definicion != null) {
       fill(lerpColor(cuerpo, color(0), 0.35));
       ellipse(0, 0, s*2.0, s*2.0);

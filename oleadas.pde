@@ -1,4 +1,51 @@
 // Oleadas: bordes aleatorios, reparto no lineal y progresion exponencial.
+
+// Orbes de mutacion: caen al comenzar cada ronda y permanecen un tiempo en el suelo.
+class OrbeVioleta {
+  PVector pos;
+  float suelo, radio = 13, velocidad = 5.5;
+  int aterrizoEn = -1;
+
+  OrbeVioleta(float x, float destinoY) {
+    pos = new PVector(x, -24);
+    suelo = destinoY;
+  }
+
+  void actualizar() {
+    if (aterrizoEn < 0) {
+      pos.y = min(suelo, pos.y + velocidad);
+      if (pos.y >= suelo) aterrizoEn = millis();
+    }
+  }
+
+  boolean colision(Zombie zombie) {
+    return aterrizoEn >= 0 && PVector.dist(pos, zombie.pos) <= radio + zombie.radio;
+  }
+
+  boolean murio() {
+    return aterrizoEn >= 0 && millis() - aterrizoEn > 18000;
+  }
+
+  void mostrar() {
+    float pulso = 1 + sin(frameCount * 0.12) * 0.12;
+    noStroke();
+    fill(145, 45, 220, 45); ellipse(pos.x, pos.y, 42 * pulso, 42 * pulso);
+    fill(100, 25, 175, 220); ellipse(pos.x, pos.y, radio * 2.2, radio * 2.2);
+    fill(205, 145, 255); ellipse(pos.x - 3, pos.y - 4, 8, 8);
+    stroke(190, 105, 255, 180); strokeWeight(2); noFill();
+    ellipse(pos.x, pos.y, radio * 2.8 * pulso, radio * 2.8 * pulso);
+    noStroke();
+  }
+}
+
+void generar_orbes_oleada() {
+  int cantidad = 1 + (random(1) < 0.20 ? 1 : 0);
+  for (int i = 0; i < cantidad; i++) {
+    float x = random(70, max(71, width - 70));
+    float y = random(height * 0.30, height * 0.76);
+    orbes.add(new OrbeVioleta(x, y));
+  }
+}
 int[] elegir_lados(int n) {   // n lados distintos (0 arriba, 1 der, 2 abajo, 3 izq)
   ArrayList<Integer> l = new ArrayList<Integer>();
   for (int i = 0; i < 4; i++) l.add(i);
@@ -51,6 +98,7 @@ void inicializar_enemigos(int[] lados, int[] cant) {
 
 void iniciar_oleada() {
   oleada++;
+  generar_orbes_oleada();
   int total = min(120, round(5 * pow(1.22, oleada - 1)));   // crecimiento exponencial
   int nLados = constrain(1 + oleada / 2, 1, 4);
   int[] lados = elegir_lados(nLados);

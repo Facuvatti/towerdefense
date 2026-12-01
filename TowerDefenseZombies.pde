@@ -8,6 +8,7 @@ ArrayList<Zombie> zombies = new ArrayList<Zombie>();
 ArrayList<Bala> balas = new ArrayList<Bala>();
 ArrayList<Torre> torres = new ArrayList<Torre>();
 ArrayList<Drop> drops = new ArrayList<Drop>();
+ArrayList<OrbeVioleta> orbes = new ArrayList<OrbeVioleta>();
 ArrayList<Barrera> barreras = new ArrayList<Barrera>();
 boolean modoBarrera = false, oleadaConJefe = false;
 final char TECLA_RECONSTRUIR_TORRE = 'e';
@@ -60,7 +61,7 @@ void setup() {
 }
 
 void nuevaPartida() {
-  zombies.clear(); balas.clear(); torres.clear(); drops.clear(); barreras.clear(); particulas.lista.clear();
+  zombies.clear(); balas.clear(); torres.clear(); drops.clear(); orbes.clear(); barreras.clear(); particulas.lista.clear();
   modoBarrera = false; ultimaColumnaBarrera = -1; ultimaFilaBarrera = -1; inicioReconstruccionTorre = -1; nivelTorreGuardado = 1; madera = MADERA_INICIAL; oleadaConJefe = false;
   gastoT = 0; dineroFlashT = 0;
   iniciarCampo();
@@ -92,8 +93,22 @@ void actualizarJuego() {
   if (modoBarrera) construirBarrera();   // en modo construccion el click dibuja en vez de disparar
   else if (mousePressed && mouseButton == LEFT) jugador.disparar();
   for (Barrera b : barreras) b.actualizar();   // descuenta el flash de golpe
+  for (OrbeVioleta orbe : orbes) orbe.actualizar();
   for (Zombie z : zombies) z.actualizar();
   resolverSeparacionZombies();
+  for (int i = orbes.size()-1; i >= 0; i--) {
+    OrbeVioleta orbe = orbes.get(i);
+    boolean recogido = false;
+    for (Zombie z : zombies) {
+      if (!z.potenciado && orbe.colision(z)) {
+        z.potenciar();
+        particulas.emitir(z.pos, 18, color(190, 90, 255), 1, 3.5, 3, 32, 0, TWO_PI);
+        recogido = true;
+        break;
+      }
+    }
+    if (recogido || orbe.murio()) orbes.remove(i);
+  }
   for (Bala b : balas) b.actualizar();
   for (Torre t : torres) t.actualizar();
   if (torre != null) torre.actualizar();
@@ -149,7 +164,7 @@ void actualizarJuego() {
         monedas += 20*oleada; jugador.vida = min(jugador.vidaMax, jugador.vida + 25);
         jugador.municion = min(jugador.municionMax, jugador.municion + 20);   // para no quedar trabado sin balas
       }
-      cuentaAtras = 210;
+      cuentaAtras = 600;
     } else if (--cuentaAtras <= 0) { iniciar_oleada(); }
   }
   if (bannerT > 0) bannerT--;
@@ -199,6 +214,7 @@ void dibujarJuego() {
   if (estado == JUEGO && modoBarrera) dibujarGrillaBarrera();
   if (torre == null) dibujarContornoGuiaTorre();
   for (Drop d : drops) d.mostrar();
+  for (OrbeVioleta orbe : orbes) orbe.mostrar();
   for (Barrera b : barreras) b.mostrar();
   if (torre != null) torre.mostrar();
   for (Torre t : torres) t.mostrar();
