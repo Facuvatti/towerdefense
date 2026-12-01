@@ -612,9 +612,9 @@ void mouseDragged() {
 }
 void mouseReleased() { if(estado==EDITOR) trazoActualEditor=null; ultimaColumnaBarrera=-1; ultimaFilaBarrera=-1; }
 void keyPressed() {
-  if (key == ESC && estado == JUEGO || estado == PAUSA || estado == FIN) {key = 0; estado = MENU;}
   boolean enter=(key==ENTER || key==RETURN); char k=Character.toLowerCase(key);
-  if(estado==JUEGO && key==ESC){ key=0; estado=MENU;}
+  if(estado==JUEGO && key==ESC){ key=0; estado=PAUSA;}
+  if(estado==PAUSA && key==ESC){ key=0; estado=MENU;}
   if(estado==EDITOR) {
     if(key==CODED) {
       if(keyCode==UP) modificarAtributo(atributoSeleccionado,1);
@@ -677,7 +677,7 @@ void keyPressed() {
     return;
   }
   if(k=='p' && estado==JUEGO) { estado=PAUSA; baseDatos.guardarPartida(false); }
-  else if(k=='p' && estado==PAUSA) estado=JUEGO;
+  else if(k=='p' || enter && estado==PAUSA) estado=JUEGO;
   if(estado==FIN && enter) { estado=MENU; baseDatos.partidaActualId=""; return; }
   Boolean yaApretada=teclas.get(k); boolean nueva=yaApretada==null || !yaApretada;
   if(estado==JUEGO && torre != null && k==jugador.controles.get("torre") && nueva && !modoBarrera) jugador.alternarTorre();

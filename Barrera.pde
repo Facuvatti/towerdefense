@@ -1,7 +1,7 @@
 // Barreras construidas como bloques individuales alineados con la grilla de navegación.
 
 final float HUECO = 32;
-final float COSTO_BARRERA_MADERA = CELDA;
+final float COSTO_BARRERA_MADERA = 8;
 
 class Barrera extends Entidad {
   int columna, fila;
