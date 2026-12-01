@@ -182,7 +182,9 @@ class Jugador extends Entidad {
 
   float alturaSalto() {
     if (!estaSaltando()) return 0;
-    float progreso = constrain((millis() - inicioSaltoMs) / (float) DURACION_SALTO, 0, 1);
+    float progreso = constrain(
+      (millis() - inicioSaltoMs) / (float) max(1, duracionActualSaltoMs), 0, 1
+    );
     return sin(progreso * PI) * radio * 1.7;
   }
 
