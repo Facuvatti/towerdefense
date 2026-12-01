@@ -8,7 +8,11 @@ class Jugador extends Entidad {
   Arma arma;                                       // arma equipada
   int cooldownTorre = 700, ultimoCambioTorre = -10000;   // cooldown para subir/bajar (ms)
   final int DURACION_SALTO = 360;
+  final float DISTANCIA_MAXIMA_SALTO = CELDA * 5;
+  final float PASO_BUSQUEDA_SALTO = CELDA * 0.25;
   int inicioSaltoMs = -1, finSaltoMs = -1;
+  PVector origenSalto = new PVector();
+  PVector destinoSalto = new PVector();
 
   Jugador(float x, float y) {
     super(x, y, 11, 100, 0, 140);
@@ -29,17 +33,107 @@ class Jugador extends Entidad {
     pos.set(x, y); vel.mult(0); vida = vidaMax; ultimoAtaque = 0;
     enTorre = false; ultimoCambioTorre = -10000;
     inicioSaltoMs = finSaltoMs = -1;
+    origenSalto.set(x, y); destinoSalto.set(x, y);
     municion = 60; sinBalasT = 0;
     armas.clear(); armas.add(catalogo.get(0)); equipar(0);
   }
 
   // --- Salto sobre barreras ---
-  boolean estaSaltando() { return finSaltoMs > millis(); }
+  boolean estaSaltando() { return inicioSaltoMs >= 0; }
+
+  // Usa la entrada actual; si no hay teclas pulsadas, conserva la direccion de la velocidad.
+  PVector direccionMovimiento() {
+    PVector dir = new PVector(
+      entrada("derecha") - entrada("izquierda"),
+      entrada("abajo") - entrada("arriba")
+    );
+    if (dir.magSq() > 0) return dir.normalize();
+    if (vel.magSq() > 0.04) return vel.copy().normalize();
+    return null;
+  }
+
+  // Comprueba el circulo completo del jugador contra las barreras, no solamente su centro.
+  boolean seSolapaConBarrera(PVector punto) {
+    int celdaX = floor(punto.x / (float) CELDA);
+    int celdaY = floor(punto.y / (float) CELDA);
+    int rango = ceil(radio / CELDA) + 1;
+
+    for (int fy = max(0, celdaY - rango); fy <= min(filas - 1, celdaY + rango); fy++) {
+      for (int cx = max(0, celdaX - rango); cx <= min(cols - 1, celdaX + rango); cx++) {
+        Barrera b = obtenerBarreraEnCelda(cx, fy);
+        if (b == null || !b.solida()) continue;
+
+        float qx = constrain(punto.x, b.minX, b.maxX);
+        float qy = constrain(punto.y, b.minY, b.maxY);
+        float dx = punto.x - qx;
+        float dy = punto.y - qy;
+        if (dx * dx + dy * dy < radio * radio) return true;
+      }
+    }
+    return false;
+  }
+
+  // Las torres y los limites del mapa siguen siendo obstaculos: el salto solo atraviesa barreras.
+  boolean fueraDeZonaDeSalto(PVector punto) {
+    if (punto.x < radio || punto.x > width - radio ||
+        punto.y < radio + 46 || punto.y > height - radio) return true;
+    if (torre != null &&
+        PVector.dist(punto, torre.pos) < radio + torre.radio) return true;
+    for (Torre t : torres)
+      if (PVector.dist(punto, t.pos) < radio + t.radio) return true;
+    return false;
+  }
+
+  // Busca el primer punto libre despues de atravesar al menos una barrera.
+  // El limite impide saltar grandes murallas de un solo impulso.
+  PVector buscarDestinoSalto(PVector dir) {
+    boolean encontroBarrera = false;
+    for (float distancia = PASO_BUSQUEDA_SALTO;
+         distancia <= DISTANCIA_MAXIMA_SALTO + 0.001;
+         distancia += PASO_BUSQUEDA_SALTO) {
+      PVector candidato = PVector.add(pos, PVector.mult(dir, distancia));
+      if (fueraDeZonaDeSalto(candidato)) break;
+
+      if (seSolapaConBarrera(candidato)) {
+        encontroBarrera = true;
+      } else if (encontroBarrera) {
+        return candidato;
+      }
+    }
+    return null;
+  }
 
   void saltar() {
     if (enTorre || estaSaltando()) return;
+    PVector dir = direccionMovimiento();
+    if (dir == null) return;
+
+    PVector destino = buscarDestinoSalto(dir);
+    if (destino == null) return; // no hay una zona segura dentro del alcance
+
+    origenSalto.set(pos);
+    destinoSalto.set(destino);
     inicioSaltoMs = millis();
     finSaltoMs = inicioSaltoMs + DURACION_SALTO;
+    vel.mult(0);
+    acc.mult(0);
+  }
+
+  // Interpolacion suave: el jugador recorre una trayectoria fija y aterriza en el punto validado.
+  void actualizarSalto() {
+    float progreso = constrain((millis() - inicioSaltoMs) / (float) DURACION_SALTO, 0, 1);
+    float suave = progreso * progreso * (3 - 2 * progreso);
+    pos.set(
+      lerp(origenSalto.x, destinoSalto.x, suave),
+      lerp(origenSalto.y, destinoSalto.y, suave)
+    );
+
+    if (progreso >= 1) {
+      pos.set(destinoSalto);
+      inicioSaltoMs = finSaltoMs = -1;
+      vel.mult(0);
+      acc.mult(0);
+    }
   }
 
   float alturaSalto() {
@@ -77,7 +171,7 @@ class Jugador extends Entidad {
 
   void actualizar() {
     if (sinBalasT > 0) sinBalasT--;
-    if (!enTorre) {   // arriba de la torre no se camina
+    if (!enTorre && !estaSaltando()) {   // durante el salto se respeta la trayectoria calculada
       PVector dir = new PVector(entrada("derecha") - entrada("izquierda"), entrada("abajo") - entrada("arriba"));
       if (dir.magSq() > 0) { dir.normalize().mult(0.75); acc.add(dir); }
     }
@@ -85,18 +179,24 @@ class Jugador extends Entidad {
     if (apuntado.magSq() == 0) apuntado.set(1, 0);
     angulo = apuntado.heading();
     apuntado.normalize();
-    super.actualizar();
-    if (enTorre) { pos.set(torre.pos); return; }
-    if (!estaSaltando()) {
-      int celdaX = floor(pos.x / (float) CELDA);
-      int celdaY = floor(pos.y / (float) CELDA);
-      int rango = ceil(radio / CELDA) + 1;
-      for (int fy = max(0, celdaY-rango); fy <= min(filas-1, celdaY+rango); fy++)
-        for (int cx = max(0, celdaX-rango); cx <= min(cols-1, celdaX+rango); cx++) {
-          Barrera b = obtenerBarreraEnCelda(cx, fy);
-          if (b != null) b.empujar(this);
-        }
+
+    if (enTorre) { pos.set(torre.pos); vel.mult(0); acc.mult(0); return; }
+
+    if (estaSaltando()) {
+      actualizarSalto();
+      if (estaSaltando()) return; // no se aplican empujones de barreras durante el recorrido
     }
+
+    super.actualizar();
+    int celdaX = floor(pos.x / (float) CELDA);
+    int celdaY = floor(pos.y / (float) CELDA);
+    int rango = ceil(radio / CELDA) + 1;
+    for (int fy = max(0, celdaY-rango); fy <= min(filas-1, celdaY+rango); fy++)
+      for (int cx = max(0, celdaX-rango); cx <= min(cols-1, celdaX+rango); cx++) {
+        Barrera b = obtenerBarreraEnCelda(cx, fy);
+        if (b != null) b.empujar(this);
+      }
+
     if (torre != null && colision(torre)) separarDe(torre);
     for (Torre t : torres) if (colision(t)) separarDe(t);
     pos.x = constrain(pos.x, radio, width - radio); pos.y = constrain(pos.y, radio + 46, height - radio);   // el borde va ultimo
