@@ -18,6 +18,7 @@ class Zombie extends Entidad {
   boolean puedeSaltar = false;
   boolean volador = false;
   boolean potenciado = false;
+  boolean objetivoEsOrbe = false;
   int inicioSaltoMs = -1, finSaltoMs = -1, duracionSaltoActualMs = TIEMPO_SALTO_BARRERA;
   CaminoZombie camino = new CaminoZombie();
   Entidad objetivoRuta = null;
@@ -79,6 +80,20 @@ class Zombie extends Entidad {
         mejor = t;
       }
     }
+
+    // Un orbe solo compite con los objetivos normales si esta mas cerca
+    // y existe un trayecto directo libre de barreras.
+    if (!potenciado) {
+      for (OrbeVioleta orbe : orbes) {
+        if (orbe.aterrizoEn < 0 || orbe.murio()) continue;
+        float distancia = PVector.dist(pos, orbe.pos);
+        if (distancia < menorDistancia &&
+            trayectoDirectoLibre(pos, orbe.pos, radio)) {
+          menorDistancia = distancia;
+          mejor = orbe;
+        }
+      }
+    }
     return mejor != null ? mejor : jugador;
   }
 
@@ -116,14 +131,24 @@ class Zombie extends Entidad {
     Entidad candidato = objetivoMasCercano();
     boolean cambioObjetivo = candidato != objetivoRuta;
     if (cambioObjetivo) objetivoRuta = candidato;
+    objetivoEsOrbe = candidato instanceof OrbeVioleta;
 
-    // Como el jugador puede moverse, la ruta tambien sigue la celda actual
-    // del objetivo. Se recalcula al cambiar objetivo, celda de destino o mapa.
+    // Los orbes nunca activan A*: se persiguen en linea recta y solo si
+    // no hay barreras bloqueando el trayecto.
     int celdaObjetivoActual = celdaDePosicion(candidato.pos);
     boolean cambioCeldaObjetivo = celdaObjetivoActual != camino.celdaObjetivo;
     boolean cambioMapa = camino.revision != revisionMapaBarrera;
     boolean recalcularPorMovimiento = cambioCeldaObjetivo && !camino.rutaParcial;
-    if (!volador && (cambioObjetivo || recalcularPorMovimiento || cambioMapa)) {
+    if (objetivoEsOrbe) {
+      if (cambioObjetivo || cambioMapa) {
+        camino.objetivo = candidato;
+        camino.celdas = new int[0];
+        camino.siguiente = 0;
+        camino.revision = revisionMapaBarrera;
+        camino.celdaObjetivo = celdaObjetivoActual;
+        camino.rutaParcial = false;
+      }
+    } else if (!volador && (cambioObjetivo || recalcularPorMovimiento || cambioMapa)) {
       camino.recalcular(this, objetivoRuta);
     } else if (camino.rutaParcial && cambioCeldaObjetivo) {
       // El objetivo puede moverse mientras el zombie avanza hacia una barrera.
@@ -168,7 +193,7 @@ class Zombie extends Entidad {
 
     // Las barreras nuevas no fuerzan un cambio periodico de ruta:
     // si bloquean el trayecto actual, el zombie las salta o las destruye.
-    if (!volador && !estaSaltando()) {
+    if (!objetivoEsOrbe && !volador && !estaSaltando()) {
       int celdaX = floor(pos.x / (float) CELDA);
       int celdaY = floor(pos.y / (float) CELDA);
       int rango = ceil(radio / CELDA) + 1;

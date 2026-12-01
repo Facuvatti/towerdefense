@@ -1,13 +1,12 @@
 // Oleadas: bordes aleatorios, reparto no lineal y progresion exponencial.
 
 // Orbes de mutacion: caen al comenzar cada ronda y permanecen un tiempo en el suelo.
-class OrbeVioleta {
-  PVector pos;
-  float suelo, radio = 13, velocidad = 5.5;
+class OrbeVioleta extends Entidad {
+  float suelo, velocidad = 5.5;
   int aterrizoEn = -1;
 
   OrbeVioleta(float x, float destinoY) {
-    pos = new PVector(x, -24);
+    super(x, -24, 13, 1, 0, 0);
     suelo = destinoY;
   }
 
@@ -19,7 +18,7 @@ class OrbeVioleta {
   }
 
   boolean colision(Zombie zombie) {
-    return aterrizoEn >= 0 && PVector.dist(pos, zombie.pos) <= radio + zombie.radio;
+    return aterrizoEn >= 0 && super.colision(zombie);
   }
 
   boolean murio() {
