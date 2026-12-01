@@ -7,9 +7,9 @@ class Jugador extends Entidad {
   ArrayList<Arma> armas = new ArrayList<Arma>();   // armas compradas
   Arma arma;                                       // arma equipada
   int cooldownTorre = 700, ultimoCambioTorre = -10000;   // cooldown para subir/bajar (ms)
-  final int DURACION_SALTO = 360;
-  final float DISTANCIA_MAXIMA_SALTO = CELDA * 5;
-  final float PASO_BUSQUEDA_SALTO = CELDA * 0.25;
+  final int DURACION_SALTO = 240;
+  final float DISTANCIA_MAXIMA_SALTO = CELDA * 7;
+  final float PASO_BUSQUEDA_SALTO = 1.0;
   int inicioSaltoMs = -1, finSaltoMs = -1;
   PVector origenSalto = new PVector();
   PVector destinoSalto = new PVector();
@@ -67,7 +67,9 @@ class Jugador extends Entidad {
         float qy = constrain(punto.y, b.minY, b.maxY);
         float dx = punto.x - qx;
         float dy = punto.y - qy;
-        if (dx * dx + dy * dy < radio * radio) return true;
+        // Un pequeno margen evita aterrizar rozando el bloque y mejora el salto de regreso.
+        float radioSeguro = radio + 1.5;
+        if (dx * dx + dy * dy < radioSeguro * radioSeguro) return true;
       }
     }
     return false;
@@ -84,10 +86,10 @@ class Jugador extends Entidad {
     return false;
   }
 
-  // Busca el primer punto libre despues de atravesar al menos una barrera.
-  // El limite impide saltar grandes murallas de un solo impulso.
+  // Busca un punto seguro despues de cruzar barreras en cualquiera de los dos sentidos.
+  // Se comprueba desde el punto de partida y cada pixel para no perder colisiones rasantes.
   PVector buscarDestinoSalto(PVector dir) {
-    boolean encontroBarrera = false;
+    boolean encontroBarrera = seSolapaConBarrera(pos);
     for (float distancia = PASO_BUSQUEDA_SALTO;
          distancia <= DISTANCIA_MAXIMA_SALTO + 0.001;
          distancia += PASO_BUSQUEDA_SALTO) {
