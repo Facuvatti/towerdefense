@@ -9,7 +9,8 @@ class Jugador extends Entidad {
   int cooldownTorre = 700, ultimoCambioTorre = -10000;   // cooldown para subir/bajar (ms)
   final int DURACION_SALTO = 200;
   final int COOLDOWN_SALTO = 200;
-  final float DISTANCIA_MAXIMA_SALTO = CELDA * 7;
+  // Alcance de anticipacion: permite iniciar el cruce antes de tocar la barrera.
+  final float DISTANCIA_MAXIMA_SALTO = CELDA * 8;
   final float PASO_BUSQUEDA_SALTO = 1.0;
   int inicioSaltoMs = -1, finSaltoMs = -1, ultimoSaltoMs = -10000;
   int duracionActualSaltoMs = DURACION_SALTO;
@@ -159,10 +160,9 @@ class Jugador extends Entidad {
     }
   }
 
-  // Si el jugador cambia de direccion en el aire y alcanza una barrera,
-  // se convierte el salto libre en un cruce con aterrizaje seguro.
+  // Anticipa una barrera que esta adelante: no hace falta tocarla ni estar solapado.
+  // Si aparece dentro del alcance, convierte el salto libre en un cruce con aterrizaje seguro.
   boolean corregirCruceDuranteSalto() {
-    if (!seSolapaConBarrera(pos)) return false;
     PVector dir = direccionMovimiento();
     PVector salida = buscarDestinoSalto(dir);
     if (salida == null) return false;
