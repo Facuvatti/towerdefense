@@ -347,12 +347,14 @@ void dibujarHUD() {
     texto(str(materiales), matX + 10, 47, 19, color(175, 220, 255), LEFT);
   }
 
+  panelUI(x + 8, 10, 170, 54);
   if (jugador.arma instanceof ArmaDeFuego) {
-    texto("BALAS " + jugador.municion + "/" + jugador.municionMax, width * 0.5, 94, 16,
-      jugador.municion < 15 ? color(255, 125, 110) : color(255, 230, 165), CENTER);
+    texto("MUNICION", x + 20, 22, 12, color(175, 195, 205), LEFT);
+    texto(jugador.municion + " / " + jugador.municionMax, x + 20, 47, 19,
+      jugador.municion < 15 ? color(255, 125, 110) : color(255, 230, 165), LEFT);
   } else {
-    texto("ARMA: " + jugador.arma.nombre.toUpperCase(), width * 0.5, 94, 16,
-      color(235, 220, 190), CENTER);
+    texto("ARMA EQUIPADA", x + 20, 22, 12, color(175, 195, 205), LEFT);
+    texto(jugador.arma.nombre.toUpperCase(), x + 20, 47, 17, color(235, 220, 190), LEFT);
   }
 
   if (avisoT > 0) texto("LA TORRE CAYO", width/2, height*0.40, 40,
