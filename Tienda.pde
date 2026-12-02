@@ -139,9 +139,9 @@ class Tienda {
 
   void mostrar() {
     acomodar();
-    float ph = 70 + items.size() * alto + 40;
+    float ph = 82 + items.size() * alto + 48;
     rectMode(CORNER); noStroke();
-    fill(0, 140); rect(0, 46, width, height - 46);
+    fill(0, 185); rect(0, 76, width, height - 76);
     fill(28, 24, 22); rect(px, py, pw, ph);
     fill(70, 58, 48); rect(px, py, pw, 4); rect(px, py + ph - 4, pw, 4);
     texto("TIENDA DE LA TORRE", width/2, py + 30, 29, color(255, 220, 80), CENTER);
