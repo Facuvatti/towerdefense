@@ -97,25 +97,42 @@ class ArmaCuerpoACuerpo extends Arma {
   // En el barrido circular, la hoja se considera orientada radialmente hacia cada objetivo.
   ImpactoArma crearImpacto(Jugador jugador, Zombie zombie, PVector direccionAtaque) {
     PVector direccionHoja = direccionAtaque.copy();
+    if (direccionHoja.magSq() < 0.0001) direccionHoja.set(1, 0);
+    direccionHoja.normalize();
+
+    PVector puntoContacto;
 
     if (tipoAtaque == CIRCULAR) {
+      // En un barrido 360 el contacto es radial y queda justo antes del centro enemigo.
       PVector radial = PVector.sub(zombie.pos, jugador.pos);
+      float distancia = radial.mag();
       if (radial.magSq() > 0.0001) direccionHoja = radial.normalize();
+
+      float radioContacto = max(
+        jugador.radio + 8,
+        distancia - zombie.radio * 0.35
+      );
+      puntoContacto = PVector.add(
+        jugador.pos,
+        PVector.mult(direccionHoja, radioContacto)
+      );
+    } else {
+      // Para estocadas y golpes, el contacto se proyecta sobre el eje del arma.
+      PVector inicioHoja = PVector.add(
+        jugador.pos,
+        PVector.mult(direccionHoja, jugador.radio + 8)
+      );
+      PVector haciaObjetivo = PVector.sub(zombie.pos, inicioHoja);
+      float recorridoSobreHoja = constrain(
+        haciaObjetivo.dot(direccionHoja), 0, largoVisual()
+      );
+      puntoContacto = PVector.add(
+        inicioHoja,
+        PVector.mult(direccionHoja, recorridoSobreHoja)
+      );
     }
 
-    PVector inicioHoja = PVector.add(
-      jugador.pos,
-      PVector.mult(direccionHoja, jugador.radio + 13)
-    );
-    PVector haciaObjetivo = PVector.sub(zombie.pos, inicioHoja);
-    float recorridoSobreHoja = constrain(
-      haciaObjetivo.dot(direccionHoja), 0, largoVisual()
-    );
-    PVector puntoContacto = PVector.add(
-      inicioHoja,
-      PVector.mult(direccionHoja, recorridoSobreHoja)
-    );
-
+    // La fuerza nace del punto de contacto hacia el centro del objetivo.
     PVector direccionEmpuje = PVector.sub(zombie.pos, puntoContacto);
     if (direccionEmpuje.magSq() < 0.0001) {
       direccionEmpuje.set(direccionHoja);
@@ -123,8 +140,9 @@ class ArmaCuerpoACuerpo extends Arma {
       direccionEmpuje.normalize();
     }
 
-    float fuerza = tipoAtaque == CIRCULAR ? 1.1
-      : (tipoAtaque == LINEAL ? 0.95 : 0.85);
+    // Impulsos en pixeles por frame, aplicados por separado de la velocidad de IA.
+    float fuerza = tipoAtaque == CIRCULAR ? 7.2
+      : (tipoAtaque == LINEAL ? 6.2 : 5.7);
     PVector impulso = PVector.mult(direccionEmpuje, fuerza);
     return new ImpactoArma(puntoContacto, impulso, dano, nombre);
   }
