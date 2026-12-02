@@ -404,28 +404,38 @@ void dibujarPanelControles() {
   fill(70, 190, 135);
   rect(0, y, width, 2);
 
-  float pad = 24;
-  float col = (width - pad * 2) / 5.0;
+  float pad = 20;
+  float col = (width - pad * 2) / 7.0;
   String mover = "" + Character.toUpperCase(jugador.controles.get("arriba"))
     + Character.toUpperCase(jugador.controles.get("izquierda"))
     + Character.toUpperCase(jugador.controles.get("abajo"))
     + Character.toUpperCase(jugador.controles.get("derecha"));
   controlUI(pad, y + 17, "MOVIMIENTO", mover, "Mover al jugador");
-  controlUI(pad + col, y + 17, "ATAQUE", "CLICK IZQ.", "Atacar con el arma equipada");
+  controlUI(pad + col, y + 17, "ATAQUE", "CLICK IZQ.",
+    modoBarrera ? "Arrastrar para construir" : "Atacar con el arma");
+
+  String teclaAlcance = str(Character.toUpperCase(jugador.controles.get("alcance")));
+  controlUI(pad + col * 2, y + 17, "TORRETAS", "CLICK DER. / " + teclaAlcance,
+    "Construir / ver alcance");
 
   char saltoChar = jugador.controles.get("saltar");
   String salto = saltoChar == ' ' ? "ESPACIO" : str(Character.toUpperCase(saltoChar));
-  controlUI(pad + col * 2, y + 17, "SALTO", salto, "Cruzar barreras");
+  controlUI(pad + col * 3, y + 17, "SALTO", salto, "Cruzar barreras");
 
   String teclaBarrera = str(Character.toUpperCase(jugador.controles.get("barrera")));
-  controlUI(pad + col * 3, y + 17, "CONSTRUCCION", teclaBarrera,
-    modoBarrera ? "Modo activo: arrastrar" : "Activar modo barrera");
+  controlUI(pad + col * 4, y + 17, "BARRERAS", teclaBarrera,
+    modoBarrera ? "Modo activo" : "Activar construccion");
 
   String teclaTorre = str(Character.toUpperCase(jugador.controles.get("torre")));
   String teclaTienda = str(Character.toUpperCase(jugador.controles.get("tienda")));
-  String contexto = jugador.enTorre ? teclaTienda + " TIENDA | " + teclaTorre + " BAJAR"
-    : teclaTorre + " SUBIR | P PAUSA";
-  controlUI(pad + col * 4, y + 17, "TORRE / MENU", contexto, "Acciones contextuales");
+  String contexto = torre == null
+    ? str(Character.toUpperCase(TECLA_RECONSTRUIR_TORRE)) + " RECONSTRUIR | P PAUSA"
+    : (jugador.enTorre ? teclaTienda + " TIENDA | " + teclaTorre + " BAJAR | P PAUSA"
+      : teclaTorre + " SUBIR | P PAUSA");
+  controlUI(pad + col * 5, y + 17, "TORRE / MENU", contexto, "Acciones contextuales");
+
+  String armas = jugador.armas.size() > 1 ? "1-" + min(9, jugador.armas.size()) : "—";
+  controlUI(pad + col * 6, y + 17, "ARMAS", armas, "Cambiar arma equipada");
   rectMode(CENTER);
 }
 
