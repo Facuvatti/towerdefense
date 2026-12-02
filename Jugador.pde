@@ -277,6 +277,7 @@ class Jugador extends Entidad {
     if (!puedeAtacar()) return;
     ultimoAtaque = millis();
     arma.atacar(this);
+    if (tutorialActivo && tutorialPaso == 6) tutorialAtaqueRealizado = true;
   }
 
   void mostrar() {
