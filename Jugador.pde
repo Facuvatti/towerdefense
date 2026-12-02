@@ -274,6 +274,18 @@ class Jugador extends Entidad {
       lerpColor(colorManga, color(0), 0.42));
     dibujarSegmentoRectangular(hombro, codo, 4.0, colorManga);
 
+    // La articulacion es una pieza cuadrada, no una union redondeada.
+    PVector direccionSuperior = PVector.sub(codo, hombro);
+    pushMatrix();
+    translate(codo.x, codo.y);
+    rotate(direccionSuperior.heading());
+    noStroke();
+    fill(lerpColor(colorManga, color(0), 0.34));
+    rect(0, 0, 4.8, 4.8);
+    fill(colorManga);
+    rect(0, 0, 3.6, 3.6);
+    popMatrix();
+
     dibujarSegmentoRectangular(codo, mano, 4.9,
       color(70, 55, 48));
     dibujarSegmentoRectangular(codo, mano, 3.5,
@@ -440,8 +452,6 @@ class Jugador extends Entidad {
     ellipse(0.5, 0, 11.2, 11.8);
     fill(224, 183, 148);
     ellipse(0.5, 0, 9.1, 9.8);
-    fill(75, 58, 48);
-    arc(0.5, 0, 9.2, 9.8, -HALF_PI, HALF_PI);
     fill(47, 52, 62);
     rect(3.5, 0, 2.0, 5.8);
     fill(150, 165, 176);
