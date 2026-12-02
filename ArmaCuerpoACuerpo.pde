@@ -1,11 +1,14 @@
-// Una muestra guarda la posicion real de la hoja para reconstruir su estela.
+// Cada muestra guarda el origen y la orientacion del arma en el mundo.
+// Asi los rastros quedan atras aunque el jugador siga moviendose.
 class MuestraTrayectoria {
-  PVector base, punta;
+  PVector origen;
+  float angulo, escala;
   int tiempo;
 
-  MuestraTrayectoria(PVector base, PVector punta, int tiempo) {
-    this.base = base.copy();
-    this.punta = punta.copy();
+  MuestraTrayectoria(PVector origen, float angulo, float escala, int tiempo) {
+    this.origen = origen.copy();
+    this.angulo = angulo;
+    this.escala = escala;
     this.tiempo = tiempo;
   }
 }
@@ -15,7 +18,8 @@ class ArmaCuerpoACuerpo extends Arma {
   static final int CONO = 0;
   static final int CIRCULAR = 1;
   static final int LINEAL = 2;
-  static final int VIDA_TRAZADO_MS = 155;
+  static final int INTERVALO_MUESTRA_MS = 9;
+  static final int COLA_TRAZADO_MS = 220;
 
   float alcance, apertura;
   int tipoAtaque, duracionAnimacion;
@@ -37,6 +41,7 @@ class ArmaCuerpoACuerpo extends Arma {
   void atacar(Jugador jugador) {
     anguloAtaque = jugador.angulo;
     inicioAnimacionMs = millis();
+    ultimaMuestraMs = -1;
 
     PVector direccion = jugador.apuntado.copy();
     if (direccion.magSq() < 0.0001) direccion.set(1, 0);
@@ -84,51 +89,158 @@ class ArmaCuerpoACuerpo extends Arma {
       + "  |  " + round(60000.0 / cooldown) + " golpes/min";
   }
 
-  void actualizarTrayectoria(PVector base, PVector punta, boolean animando, int ahora) {
-    if (animando && (ultimaMuestraMs < 0 || ahora - ultimaMuestraMs >= 12)) {
-      trayectoria.add(new MuestraTrayectoria(base, punta, ahora));
+  float largoVisual() {
+    if (tipoAtaque == LINEAL) return 25;
+    if (tipoAtaque == CIRCULAR) return 36;
+    return 31;
+  }
+
+  // Dibuja una silueta completa, no una linea terminada en una punta triangular.
+  // El golpe usa un baston; las otras dos armas tienen empunadura, guarda y hoja.
+  void dibujarFormaArma(float largo, float alfa) {
+    pushStyle();
+    strokeCap(ROUND);
+    strokeJoin(ROUND);
+
+    if (tipoAtaque == CONO) {
+      stroke(65, 45, 28, alfa);
+      strokeWeight(7);
+      line(-10, 0, largo, 0);
+      stroke(170, 125, 76, alfa);
+      strokeWeight(2);
+      line(-8, -1.2, largo - 2, -1.2);
+      stroke(90, 58, 34, alfa);
+      strokeWeight(1.5);
+      line(-5, 1.5, largo - 3, 1.5);
+      noStroke();
+      fill(75, 52, 34, alfa);
+      ellipse(-10, 0, 8, 8);
+      fill(190, 150, 95, alfa);
+      ellipse(largo - 2, 0, 5, 5);
+    } else {
+      // Mango oscuro con una franja de cuero y remate metalico.
+      stroke(65, 43, 29, alfa);
+      strokeWeight(6);
+      line(-10, 0, 0, 0);
+      stroke(165, 122, 73, alfa);
+      strokeWeight(2);
+      line(-8, -1.1, -2, -1.1);
+      stroke(205, 175, 120, alfa);
+      strokeWeight(1.2);
+      line(-8, 1.1, -2, 1.1);
+
+      noStroke();
+      fill(100, 78, 54, alfa);
+      ellipse(-10, 0, 6, 6);
+
+      // Guarda corta y visible para que se lea como un arma empunada.
+      stroke(88, 72, 52, alfa);
+      strokeWeight(tipoAtaque == LINEAL ? 3 : 3.8);
+      line(-1, -5.2, 1.5, 5.2);
+      stroke(195, 175, 132, alfa * 0.75);
+      strokeWeight(1);
+      line(-0.2, -4.2, 1.1, 4.2);
+
+      // Hoja estilizada: cuerpo estrecho, filos y nervio central.
+      float ancho = tipoAtaque == LINEAL ? 2.8 : 3.4;
+      noStroke();
+      fill(lerpColor(c, color(245, 248, 250), 0.62), alfa);
+      beginShape();
+      vertex(2, -ancho);
+      vertex(largo - 5, -ancho * 0.72);
+      vertex(largo, 0);
+      vertex(largo - 5, ancho * 0.72);
+      vertex(2, ancho);
+      endShape(CLOSE);
+
+      stroke(255, alfa * 0.72);
+      strokeWeight(1);
+      line(3, -ancho * 0.55, largo - 6, -ancho * 0.42);
+      stroke(90, 105, 112, alfa * 0.55);
+      strokeWeight(0.8);
+      line(3, 0, largo - 6, 0);
+      stroke(115, 125, 125, alfa * 0.6);
+      strokeWeight(0.8);
+      line(3, ancho * 0.55, largo - 6, ancho * 0.42);
+    }
+
+    popStyle();
+  }
+
+  void actualizarTrayectoria(PVector origen, float angulo, float escala,
+                             boolean animando, int ahora) {
+    if (animando &&
+        (ultimaMuestraMs < 0 || ahora - ultimaMuestraMs >= INTERVALO_MUESTRA_MS)) {
+      trayectoria.add(new MuestraTrayectoria(origen, angulo, escala, ahora));
       ultimaMuestraMs = ahora;
     }
 
+    int vida = duracionAnimacion + COLA_TRAZADO_MS;
     while (trayectoria.size() > 0 &&
-           ahora - trayectoria.get(0).tiempo > VIDA_TRAZADO_MS) {
+           ahora - trayectoria.get(0).tiempo > vida) {
       trayectoria.remove(0);
     }
-    while (trayectoria.size() > 16) trayectoria.remove(0);
+    while (trayectoria.size() > 44) trayectoria.remove(0);
   }
 
-  // Las muestras estan en coordenadas del mundo para que la estela no se pegue al jugador.
-  // Se convierten al espacio local actual antes de dibujarlas.
-  void dibujarTrayectoria(Jugador jugador, int ahora) {
+  // La estela se compone de siluetas muy tenues y una cinta luminosa sobre el recorrido.
+  // No dibuja puntas sueltas ni triangulos que puedan confundirse con flechas.
+  void dibujarTrayectoria(Jugador jugador, int ahora, float largo) {
     if (trayectoria.size() == 0) return;
 
-    pushStyle();
-    noFill();
-    float escalaVisual = jugador.enTorre ? 1.2 : 1;
+    float escalaActual = jugador.enTorre ? 1.2 : 1;
     PVector centroVisual = new PVector(jugador.pos.x, jugador.pos.y - jugador.alturaSalto());
-    PVector puntaAnterior = null;
+    int vida = duracionAnimacion + COLA_TRAZADO_MS;
+    ArrayList<PVector> puntas = new ArrayList<PVector>();
+    ArrayList<Float> intensidades = new ArrayList<Float>();
 
     for (MuestraTrayectoria muestra : trayectoria) {
       float antiguedad = ahora - muestra.tiempo;
-      float intensidad = constrain(1 - antiguedad / (float) VIDA_TRAZADO_MS, 0, 1);
-      float alfa = 105 * intensidad;
+      float intensidad = constrain(1 - antiguedad / (float) vida, 0, 1);
 
-      PVector baseLocal = PVector.sub(muestra.base, centroVisual)
-        .rotate(-jugador.angulo).div(escalaVisual);
-      PVector puntaLocal = PVector.sub(muestra.punta, centroVisual)
-        .rotate(-jugador.angulo).div(escalaVisual);
+      PVector puntaMundo = PVector.add(
+        muestra.origen,
+        PVector.mult(PVector.fromAngle(muestra.angulo), (largo - 1) * muestra.escala)
+      );
+      PVector puntaLocal = PVector.sub(puntaMundo, centroVisual)
+        .rotate(-jugador.angulo).div(escalaActual);
+      puntas.add(puntaLocal);
+      intensidades.add(intensidad);
+    }
 
-      if (puntaAnterior != null) {
-        stroke(c, alfa * 0.75);
-        strokeWeight(1.2 + intensidad * 2.0);
-        line(puntaAnterior.x, puntaAnterior.y, puntaLocal.x, puntaLocal.y);
-      }
+    pushStyle();
+    noFill();
 
-      // Siluetas cada vez mas tenues reconstruyen el recorrido de la hoja.
-      stroke(c, alfa * 0.55);
-      strokeWeight(1 + intensidad * 3.0);
-      line(baseLocal.x, baseLocal.y, puntaLocal.x, puntaLocal.y);
-      puntaAnterior = puntaLocal;
+    // Cinta ancha y difusa: cada segmento se atenúa a medida que envejece.
+    for (int i = 1; i < puntas.size(); i++) {
+      PVector anterior = puntas.get(i - 1);
+      PVector actual = puntas.get(i);
+      float intensidad = (intensidades.get(i - 1) + intensidades.get(i)) * 0.5;
+      stroke(c, 54 * intensidad);
+      strokeWeight(6.5 * intensidad);
+      line(anterior.x, anterior.y, actual.x, actual.y);
+      stroke(lerpColor(c, color(255), 0.45), 82 * intensidad);
+      strokeWeight(1.6 * intensidad);
+      line(anterior.x, anterior.y, actual.x, actual.y);
+    }
+
+    // Ecos de la silueta completa, espaciados para dar sensacion de velocidad.
+    for (int i = 0; i < trayectoria.size(); i += 3) {
+      MuestraTrayectoria muestra = trayectoria.get(i);
+      float intensidad = intensidades.get(i);
+      if (intensidad <= 0.02) continue;
+
+      PVector origenLocal = PVector.sub(muestra.origen, centroVisual)
+        .rotate(-jugador.angulo).div(escalaActual);
+      float anguloLocal = muestra.angulo - jugador.angulo;
+      float alfa = 58 * intensidad;
+
+      pushMatrix();
+      translate(origenLocal.x, origenLocal.y);
+      rotate(anguloLocal);
+      scale(muestra.escala / escalaActual);
+      dibujarFormaArma(largo, alfa);
+      popMatrix();
     }
 
     popStyle();
@@ -141,84 +253,55 @@ class ArmaCuerpoACuerpo extends Arma {
     float progreso = animando
       ? constrain((ahora - inicioAnimacionMs) / (float) duracionAnimacion, 0, 1)
       : 1;
-    float suave = progreso * progreso * (3 - 2 * progreso);
 
-    // Conserva la direccion del golpe aunque el jugador mueva el cursor durante la animacion.
+    // La referencia angular queda fijada al iniciar el ataque, aunque se mueva el mouse.
     float desfaseAtaque = animando
       ? atan2(sin(anguloAtaque - jugador.angulo), cos(anguloAtaque - jugador.angulo))
       : 0;
     float rotacion = desfaseAtaque;
     float avance = 0;
+    float largo = largoVisual();
 
     if (animando && tipoAtaque == CIRCULAR) {
-      // La espada completa el barrido alrededor del jugador.
-      rotacion += -PI + suave * TWO_PI;
+      // Barrido continuo y uniforme: el arma recorre los 360 grados completos.
+      rotacion += -PI + progreso * TWO_PI;
     } else if (animando && tipoAtaque == CONO) {
-      // El golpe recorre el cono de un extremo al otro.
-      rotacion += lerp(-apertura * 0.5, apertura * 0.5, suave);
+      // El baston atraviesa todo el arco del golpe, de extremo a extremo.
+      rotacion += lerp(-apertura * 0.5, apertura * 0.5, progreso);
     } else if (animando && tipoAtaque == LINEAL) {
-      // El cuchillo acompana la estocada: avanza y vuelve a la posicion de reposo.
-      avance = sin(progreso * PI) * 24;
+      // La estocada recorre todo el alcance visual y luego vuelve a guardia.
+      float distancia = max(0, alcance - (jugador.radio + 11 + largo - 1));
+      float extension;
+      if (progreso < 0.43) {
+        float fase = progreso / 0.43;
+        extension = 1 - pow(1 - fase, 3);
+      } else if (progreso < 0.57) {
+        extension = 1;
+      } else {
+        float fase = (progreso - 0.57) / 0.43;
+        extension = 1 - fase * fase * (3 - 2 * fase);
+      }
+      avance = distancia * extension;
     }
 
-    // La hoja del cuchillo es deliberadamente mas corta que la de la espada.
-    float largoHoja = tipoAtaque == LINEAL ? 25
-      : (tipoAtaque == CIRCULAR ? 42 : 34);
-    float grosorHoja = tipoAtaque == LINEAL ? 2.8 : 3.8;
-    float baseX = jugador.radio + 11 + avance;
-    float puntaX = baseX + largoHoja;
-    float anguloMundo = jugador.angulo + rotacion;
-    PVector direccionVisual = PVector.fromAngle(anguloMundo);
-    float escalaVisual = jugador.enTorre ? 1.2 : 1;
+    float escala = jugador.enTorre ? 1.2 : 1;
     PVector centroVisual = new PVector(jugador.pos.x, jugador.pos.y - jugador.alturaSalto());
-    PVector baseMundo = PVector.add(centroVisual,
-      PVector.mult(direccionVisual, baseX * escalaVisual));
-    PVector puntaMundo = PVector.add(centroVisual,
-      PVector.mult(direccionVisual, (puntaX + 4) * escalaVisual));
+    float anguloMundo = jugador.angulo + rotacion;
+    float origenX = (jugador.radio + 11 + avance) * escala;
+    PVector origenMundo = PVector.add(
+      centroVisual,
+      PVector.mult(PVector.fromAngle(anguloMundo), origenX)
+    );
 
-    actualizarTrayectoria(baseMundo, puntaMundo, animando, ahora);
-    dibujarTrayectoria(jugador, ahora);
+    actualizarTrayectoria(origenMundo, anguloMundo, escala, animando, ahora);
+    dibujarTrayectoria(jugador, ahora, largo);
 
-    pushStyle();
-    if (animando && tipoAtaque == CONO) {
-      // El arco permanece orientado hacia el punto al que se inicio el ataque.
-      pushMatrix();
-      rotate(desfaseAtaque);
-      noFill();
-      stroke(c, 105 * (1 - progreso));
-      strokeWeight(2);
-      arc(0, 0, alcance * 2, alcance * 2, -apertura * 0.5, apertura * 0.5);
-      popMatrix();
-    }
-
-    float alfa = animando ? 235 - progreso * 45 : 235;
+    float alfa = animando ? 245 - 25 * sin(progreso * PI) : 245;
     pushMatrix();
     rotate(rotacion);
     translate(avance, 0);
-
-    // Empunadura y hoja separadas para que el movimiento sea legible.
-    stroke(90, 65, 42, alfa);
-    strokeWeight(5);
-    line(jugador.radio + 2, 0, jugador.radio + 11, 0);
-    stroke(55, 42, 30, alfa);
-    strokeWeight(1.5);
-    line(jugador.radio + 4, -1.5, jugador.radio + 9, -1.5);
-
-    stroke(c, alfa);
-    strokeWeight(grosorHoja);
-    line(jugador.radio + 11, 0, jugador.radio + 11 + largoHoja, 0);
-    stroke(c, alfa * 0.75);
-    strokeWeight(1);
-    line(jugador.radio + 12, -1, jugador.radio + 10 + largoHoja, -1);
-
-    noStroke();
-    fill(c, alfa);
-    triangle(
-      puntaX + 4, 0,
-      puntaX - 2, -grosorHoja,
-      puntaX - 2, grosorHoja
-    );
+    translate(jugador.radio + 11, 0);
+    dibujarFormaArma(largo, alfa);
     popMatrix();
-    popStyle();
   }
 }
