@@ -145,6 +145,7 @@ class ArmaCuerpoACuerpo extends Arma {
   // Dibuja una silueta completa, no una linea terminada en una punta triangular.
   // El golpe usa un baston; las otras dos armas tienen empunadura, guarda y hoja.
   void dibujarFormaArma(float largo, float alfa) {
+    if (tipoAtaque == CONO) return;
     pushStyle();
     strokeCap(ROUND);
     strokeJoin(ROUND);
@@ -224,49 +225,38 @@ class ArmaCuerpoACuerpo extends Arma {
   }
 
   float desfaseActual(Jugador jugador, int ahora) {
-    if (!animacionActiva(ahora)) return 0;
-    return atan2(
-      sin(anguloAtaque - jugador.angulo),
-      cos(anguloAtaque - jugador.angulo)
-    );
+    float diferencia = anguloAtaque - jugador.anguloCuerpo;
+    if (animacionActiva(ahora)) diferencia -= rotacionCuerpoActual(jugador, ahora);
+    return atan2(sin(diferencia), cos(diferencia));
   }
 
-  // Una unica pose compartida por el arma, sus manos y la estela.
+  // El torso acompana el recorrido sin hacer un giro rigido completo.
+  // El 360 transfiere suavemente el peso; el golpe de puños alterna el eje.
+  float rotacionCuerpoActual(Jugador jugador, int ahora) {
+    if (!animacionActiva(ahora)) return 0;
+    float progreso = progresoActual(ahora);
+
+    if (tipoAtaque == CIRCULAR) return sin(progreso * TWO_PI) * 0.20;
+    if (tipoAtaque == CONO) return sin(progreso * TWO_PI) * 0.17;
+    return -sin(progreso * PI) * 0.085;
+  }
+
   float rotacionActual(Jugador jugador, int ahora) {
     if (!animacionActiva(ahora)) return 0;
-
     float progreso = progresoActual(ahora);
-    float desfase = desfaseActual(jugador, ahora);
+    float base = desfaseActual(jugador, ahora);
 
-    if (tipoAtaque == CIRCULAR) return desfase + progreso * TWO_PI;
-
-    if (tipoAtaque == CONO) {
-      float medioArco = apertura * 0.5;
-      if (progreso < 0.18) {
-        float fase = progreso / 0.18;
-        float suave = fase * fase * (3 - 2 * fase);
-        return desfase - medioArco * suave;
-      } else if (progreso < 0.82) {
-        float fase = (progreso - 0.18) / 0.64;
-        float suave = fase * fase * (3 - 2 * fase);
-        return desfase + lerp(-medioArco, medioArco, suave);
-      }
-
-      float fase = (progreso - 0.82) / 0.18;
-      float suave = fase * fase * (3 - 2 * fase);
-      return desfase + lerp(medioArco, 0, suave);
-    }
-
-    return desfase;
+    if (tipoAtaque == CIRCULAR) return base + progreso * TWO_PI;
+    // En el golpe no hay arma separada: el movimiento vive en ambos puños.
+    return base;
   }
 
   float avanceActual(Jugador jugador, int ahora) {
     if (!animacionActiva(ahora) || tipoAtaque != LINEAL) return 0;
 
     float progreso = progresoActual(ahora);
-    float distancia = max(0, alcance - (jugador.radio + 11 + largoVisual() - 1));
+    // El alcance de combate pertenece al hitbox, no a un brazo extensible.
     float extension;
-
     if (progreso < 0.43) {
       float fase = progreso / 0.43;
       extension = 1 - pow(1 - fase, 3);
@@ -276,75 +266,64 @@ class ArmaCuerpoACuerpo extends Arma {
       float fase = (progreso - 0.57) / 0.43;
       extension = 1 - fase * fase * (3 - 2 * fase);
     }
-
-    return distancia * extension;
+    return 7.5 * extension;
   }
 
-  void dibujarBrazo(PVector hombro, PVector mano, float lado, color colorManga) {
-    PVector vectorBrazo = PVector.sub(mano, hombro);
-    if (vectorBrazo.magSq() < 0.001) return;
-
-    PVector direccion = vectorBrazo.copy().normalize();
-    PVector perpendicular = new PVector(-direccion.y, direccion.x);
-    PVector codo = PVector.add(hombro, PVector.mult(vectorBrazo, 0.48));
-    codo.add(PVector.mult(perpendicular, lado * 5.5));
-
-    pushStyle();
-    strokeCap(ROUND);
-    strokeJoin(ROUND);
-
-    // Manga con contorno oscuro y luz en el borde superior.
-    stroke(lerpColor(colorManga, color(0), 0.38));
-    strokeWeight(8.2);
-    line(hombro.x, hombro.y, codo.x, codo.y);
-    stroke(colorManga);
-    strokeWeight(5.8);
-    line(hombro.x, hombro.y, codo.x, codo.y);
-
-    // Antebrazo y mano en tono piel.
-    stroke(176, 132, 101);
-    strokeWeight(5.8);
-    line(codo.x, codo.y, mano.x, mano.y);
-    stroke(238, 199, 164);
-    strokeWeight(3.7);
-    line(codo.x + perpendicular.x * 0.8, codo.y + perpendicular.y * 0.8,
-         mano.x + perpendicular.x * 0.8, mano.y + perpendicular.y * 0.8);
-
-    noStroke();
-    fill(202, 158, 125);
-    ellipse(mano.x, mano.y, 7, 6);
-    fill(239, 197, 162);
-    ellipse(mano.x + direccion.x * 1.0, mano.y + direccion.y * 1.0, 4.8, 4.5);
-
-    popStyle();
+  float pulsoPuño(float progreso, float centro, float ancho) {
+    float fuerza = constrain(1 - abs(progreso - centro) / ancho, 0, 1);
+    return fuerza * fuerza * (3 - 2 * fuerza);
   }
 
-  // Brazo libre: acompana el esfuerzo con un pequeno contrapeso.
+  // El brazo de apoyo protege el torso; en boxeo lanza el segundo golpe.
   void mostrarBrazoApoyo(Jugador jugador, color colorManga) {
     int ahora = millis();
     float progreso = progresoActual(ahora);
-    float rotacion = rotacionActual(jugador, ahora);
-    float avance = avanceActual(jugador, ahora);
+    PVector hombro = new PVector(2, 6);
+    PVector codo;
+    PVector mano;
 
-    PVector hombro = new PVector(1, -5.5);
-    PVector mano = new PVector(
-      5 + min(3, avance * 0.07),
-      -jugador.radio * 0.82 - sin(progreso * PI) * 2.6
-    );
-    mano.rotate(-rotacion * 0.20);
-    dibujarBrazo(hombro, mano, -1, colorManga);
+    if (tipoAtaque == CONO) {
+      float pulso = animacionActiva(ahora) ? pulsoPuño(progreso, 0.72, 0.25) : 0;
+      codo = new PVector(8 + pulso * 3.5, 10 + pulso * 1.5);
+      mano = new PVector(12 + pulso * 9, 7 + pulso * 1.5);
+    } else {
+      float giro = rotacionActual(jugador, ahora) * -0.10;
+      codo = new PVector(8, 10);
+      mano = new PVector(13, 8);
+      codo.rotate(giro);
+      mano.rotate(giro);
+    }
+
+    jugador.dibujarBrazoRectangular(hombro, codo, mano, colorManga, true);
   }
 
-  // El brazo principal termina exactamente en la empunadura del arma.
+  // El brazo principal toma el mango; la estocada solo lo desplaza unos pixeles.
+  // En "Golpe", este brazo lanza el primer puñetazo.
   void mostrarBrazoPrincipal(Jugador jugador, color colorManga) {
     int ahora = millis();
-    float rotacion = rotacionActual(jugador, ahora);
-    float avance = avanceActual(jugador, ahora);
+    PVector hombro = new PVector(2, -6);
+    PVector codo;
+    PVector mano;
 
-    PVector hombro = new PVector(2, 5.5);
-    PVector mano = new PVector(jugador.radio + 6 + avance, 0);
-    mano.rotate(rotacion);
-    dibujarBrazo(hombro, mano, 1, colorManga);
+    if (tipoAtaque == CONO) {
+      float progreso = progresoActual(ahora);
+      float pulso = animacionActiva(ahora) ? pulsoPuño(progreso, 0.27, 0.25) : 0;
+      codo = new PVector(8 + pulso * 3.5, -10 - pulso * 1.5);
+      mano = new PVector(12 + pulso * 9, -7 - pulso * 1.5);
+    } else {
+      float rotacion = rotacionActual(jugador, ahora);
+      float avance = avanceActual(jugador, ahora);
+      mano = new PVector(jugador.radio + 11 + avance, 0);
+      mano.rotate(rotacion);
+
+      PVector direccion = PVector.sub(mano, hombro);
+      PVector normal = new PVector(-direccion.y, direccion.x);
+      if (normal.magSq() > 0.001) normal.normalize().mult(-4.0);
+      codo = PVector.add(hombro, PVector.mult(direccion, 0.52));
+      codo.add(normal);
+    }
+
+    jugador.dibujarBrazoRectangular(hombro, codo, mano, colorManga, true);
   }
 
   PVector interpolar(PVector a, PVector b, float t) {
@@ -405,6 +384,8 @@ class ArmaCuerpoACuerpo extends Arma {
     PVector centroVisual = new PVector(
       jugador.pos.x, jugador.pos.y - jugador.alturaSalto()
     );
+    float orientacionActual = jugador.anguloCuerpo
+      + rotacionCuerpoActual(jugador, ahora);
 
     pushStyle();
     noStroke();
@@ -500,7 +481,9 @@ class ArmaCuerpoACuerpo extends Arma {
     PVector centroVisual = new PVector(
       jugador.pos.x, jugador.pos.y - jugador.alturaSalto()
     );
-    float anguloMundo = jugador.angulo + rotacion;
+    float orientacionCuerpo = jugador.anguloCuerpo
+      + rotacionCuerpoActual(jugador, ahora);
+    float anguloMundo = orientacionCuerpo + rotacion;
     float origenX = (jugador.radio + 11 + avance) * escala;
     PVector origenMundo = PVector.add(
       centroVisual,
@@ -517,15 +500,19 @@ class ArmaCuerpoACuerpo extends Arma {
       PVector.mult(PVector.fromAngle(anguloMundo), largo * escala)
     );
 
-    actualizarTrayectoria(baseMundo, puntaMundo, animando, ahora);
-    dibujarTrayectoria(jugador, ahora);
+    if (tipoAtaque != CONO) {
+      actualizarTrayectoria(baseMundo, puntaMundo, animando, ahora);
+      dibujarTrayectoria(jugador, ahora);
 
-    float alfa = animando ? 245 - 25 * sin(progreso * PI) : 245;
-    pushMatrix();
-    rotate(rotacion);
-    translate(avance, 0);
-    translate(jugador.radio + 11, 0);
-    dibujarFormaArma(largo, alfa);
-    popMatrix();
+      float alfa = animando ? 245 - 25 * sin(progreso * PI) : 245;
+      pushMatrix();
+      rotate(rotacion);
+      translate(avance, 0);
+      translate(jugador.radio + 11, 0);
+      dibujarFormaArma(largo, alfa);
+      popMatrix();
+    } else {
+      trayectoria.clear();
+    }
   }
 }
