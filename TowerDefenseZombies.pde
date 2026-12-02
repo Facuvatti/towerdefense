@@ -50,7 +50,7 @@ void setup() {
   baseDatos.cargar();
   iniciarCampo();
   crearGrillaBarrera();
-  textFont(createFont("Monospaced.bold", 16));
+  textFont(createFont("SansSerif.bold", 18));
   crearFondo();
   crearCatalogo();
   baseDatos.cargarArmasCreadasEnCatalogo();
@@ -225,7 +225,7 @@ void dibujarJuego() {
   if (estado == JUEGO) {
     if (modoBarrera) previsualizarBarrera();
     else if (mostrarAlcanceTorreta || vistaTorreT > 0) previsualizarTorre();
-    indicadorTorre();
+    // Los indicadores de estado y controles se dibujan en las franjas del HUD.
   }
   popMatrix();
   dibujarHUD();
@@ -296,103 +296,147 @@ void indicadorTorre() {
           jugador.puedeCambiarTorre() ? color(255, 230) : color(160, 160), CENTER);
 }
 
+// HUD separado del terreno: franja superior para estado y franja inferior para controles.
 void dibujarHUD() {
-  rectMode(CORNER); noStroke(); fill(0, 150); rect(0, 0, width, 46);
-  // Indicadores agrupados y centrados.
-  float[] anchos = {150, 150, 105, 115, 85, 95, 150};
-  float separacion = 12, total = 0;
-  for (float a : anchos) total += a;
-  total += separacion * (anchos.length - 1);
-  float x = max(8, (width - total) / 2);
-  barra(x, 15, 140, 16, jugador.vida / (float) jugador.vidaMax, color(210, 50, 60));
-  texto("HP " + max(0, jugador.vida), x + 70, 23, 12, color(255), CENTER);
-  x += anchos[0] + separacion;
-  if (torre != null) {
-    barra(x, 15, 140, 16, torre.vida / (float) torre.vidaMax, color(150, 150, 165));
-    texto("TORRE " + max(0, torre.vida), x + 70, 23, 12, color(255), CENTER);
-  } else texto("TORRE CAIDA", x + 70, 23, 12, color(230, 70, 60), CENTER);
-  x += anchos[1] + separacion;
-  texto("OLEADA " + oleada, x, 23, 16, color(255, 220, 80), LEFT);
-  x += anchos[2] + separacion;
-  if (jugador.arma instanceof ArmaDeFuego) {
-    boolean pocas = jugador.municion < 15;
-    if (!(jugador.municion == 0 && (frameCount / 15) % 2 == 0))
-      texto("BALAS " + jugador.municion, x, 23, 15,
-        pocas ? color(255, 110, 100) : color(245, 220, 150), LEFT);
-  } else {
-    texto("MELEE", x, 23, 15, color(215, 195, 155), LEFT);
-  }
-  x += anchos[3] + separacion;
-  texto("$ " + monedas, x, 23, 15,
-        dineroFlashT > 0 ? color(255, 255, 150) : color(130, 220, 145), LEFT);
-  x += anchos[4] + separacion;
-  texto("MAT " + materiales, x, 23, 15, color(190, 220, 245), LEFT);
-  x += anchos[5] + separacion;
-  texto("PUNTOS " + puntaje, x, 23, 15, color(245), LEFT);
+  rectMode(CORNER);
+  noStroke();
+  fill(9, 15, 19, 248);
+  rect(0, 0, width, 76);
+  fill(70, 190, 135);
+  rect(0, 74, width, 2);
 
-  if (avisoT > 0) texto("LA TORRE CAYO", width/2, height*0.42, 40, color(230, 70, 60, min(255, avisoT*4)), CENTER);
+  float margen = 24;
+  float x = margen;
+  panelUI(x, 10, 190, 54);
+  texto("JUGADOR", x + 12, 18, 13, color(175, 195, 205), LEFT);
+  barra(x + 12, 38, 112, 13, jugador.vida / (float) jugador.vidaMax, color(220, 65, 75));
+  texto(max(0, jugador.vida) + " / " + jugador.vidaMax, x + 176, 44, 16, color(255), RIGHT);
+  x += 202;
+
+  panelUI(x, 10, 190, 54);
+  texto("TORRE", x + 12, 18, 13, color(175, 195, 205), LEFT);
+  if (torre != null) {
+    barra(x + 12, 38, 112, 13, torre.vida / (float) torre.vidaMax, color(105, 155, 205));
+    texto(max(0, torre.vida) + " / " + torre.vidaMax, x + 176, 44, 16, color(255), RIGHT);
+  } else texto("DESTRUIDA", x + 176, 44, 16, color(255, 105, 105), RIGHT);
+  x += 202;
+
+  panelUI(x, 10, 142, 54);
+  texto("OLEADA", x + 12, 18, 13, color(175, 195, 205), LEFT);
+  texto(str(oleada), x + 12, 46, 23, color(255, 220, 105), LEFT);
+  x += 154;
+
+  panelUI(x, 10, 148, 54);
+  texto("PUNTAJE", x + 12, 18, 13, color(175, 195, 205), LEFT);
+  texto(str(puntaje), x + 12, 46, 21, color(245), LEFT);
+  x += 160;
+
+  float maderaW = min(220, max(170, width * 0.13));
+  float mx = width - margen - maderaW;
+  panelUI(mx, 7, maderaW, 62);
+  texto("MADERA", mx + 14, 19, 14, color(255, 215, 145), LEFT);
+  texto(round(madera) + " / " + round(MADERA_MAXIMA), mx + maderaW - 14, 20, 18,
+    madera < COSTO_BARRERA_MADERA ? color(255, 125, 105) : color(255, 240, 205), RIGHT);
+  barra(mx + 14, 43, maderaW - 28, 12, madera / MADERA_MAXIMA, color(190, 135, 75));
+
+  float recursosX = max(x + 8, mx - 330);
+  float recursosW = max(0, mx - recursosX - 10);
+  if (recursosW >= 210) {
+    float cardW = (recursosW - 12) / 2.0;
+    panelUI(recursosX, 10, cardW, 54);
+    texto("MONEDAS", recursosX + 10, 22, 12, color(175, 195, 205), LEFT);
+    texto("$" + monedas, recursosX + 10, 47, 19,
+      dineroFlashT > 0 ? color(255, 245, 145) : color(130, 235, 165), LEFT);
+    float matX = recursosX + cardW + 12;
+    panelUI(matX, 10, cardW, 54);
+    texto("MATERIALES", matX + 10, 22, 12, color(175, 195, 205), LEFT);
+    texto(str(materiales), matX + 10, 47, 19, color(175, 220, 255), LEFT);
+  }
+
+  if (jugador.arma instanceof ArmaDeFuego) {
+    texto("BALAS " + jugador.municion + "/" + jugador.municionMax, width * 0.5, 94, 16,
+      jugador.municion < 15 ? color(255, 125, 110) : color(255, 230, 165), CENTER);
+  } else {
+    texto("ARMA: " + jugador.arma.nombre.toUpperCase(), width * 0.5, 94, 16,
+      color(235, 220, 190), CENTER);
+  }
+
+  if (avisoT > 0) texto("LA TORRE CAYO", width/2, height*0.40, 40,
+    color(230, 70, 60, min(255, avisoT*4)), CENTER);
   if (bannerT > 0) {
-    texto("OLEADA " + oleada, width/2, height*0.3, 56, color(255, 220, 80, min(255, bannerT*4)), CENTER);
-    if (oleadaConJefe) texto("JEFE A LA VISTA", width/2, height*0.3 + 50, 24, color(230, 70, 90, min(255, bannerT*4)), CENTER);
+    texto("OLEADA " + oleada, width/2, height*0.30, 56,
+      color(255, 220, 80, min(255, bannerT*4)), CENTER);
+    if (oleadaConJefe) texto("JEFE A LA VISTA", width/2, height*0.30 + 50, 24,
+      color(230, 70, 90, min(255, bannerT*4)), CENTER);
   } else if (estado == JUEGO && zombies.isEmpty() && oleada > 0) {
-    texto("Siguiente oleada en " + ceil(cuentaAtras/60.0) + "  (+$" + 20*oleada + "  +20 balas)",
-          width/2, height*0.3, 22, color(255), CENTER);
+    texto("SIGUIENTE OLEADA EN " + ceil(cuentaAtras/60.0),
+      width/2, height*0.30, 22, color(255), CENTER);
   }
 
   if (estado == JUEGO || estado == PAUSA) dibujarPanelControles();
-
-  // Importe gastado que asciende y se desvanece sobre el punto de compra.
   if (gastoT > 0) {
     float avance = 1 - gastoT / 48.0;
     int alfa = round(255 * gastoT / 48.0);
-    texto("-$" + gastoMonto, gastoX, gastoY - 18 - avance * 28, 14,
-          color(255, 238, 150, alfa), CENTER);
+    texto("-$" + gastoMonto, gastoX, gastoY - 18 - avance * 28, 16,
+      color(255, 238, 150, alfa), CENTER);
     gastoT--;
   }
   if (dineroFlashT > 0) dineroFlashT--;
   rectMode(CENTER);
 }
 
-void dibujarPanelControles() {
-  float alto = 116;
-  float ancho = min(width - 24, 1360);
-  float centroY = height - alto/2 - 8;
-  float tam = constrain(width / 92.0, 12, 16);
-  rectMode(CENTER);
-  stroke(120, 150, 115, 180); strokeWeight(1);
-  fill(5, 14, 10, 218);
-  rect(width/2, centroY, ancho, alto, 12);
+void panelUI(float x, float y, float w, float h) {
   noStroke();
-  texto("CONTROLES", width/2, centroY - 44, round(tam + 1), color(180, 235, 165), CENTER);
+  fill(22, 31, 37, 245);
+  rect(x, y, w, h, 8);
+  fill(255, 255, 255, 12);
+  rect(x + 1, y + 1, w - 2, 1);
+}
 
-  String movimiento = "" + Character.toUpperCase(jugador.controles.get("arriba"))
+void dibujarPanelControles() {
+  float alto = 82;
+  float y = height - alto;
+  rectMode(CORNER);
+  noStroke();
+  fill(9, 15, 19, 250);
+  rect(0, y, width, alto);
+  fill(70, 190, 135);
+  rect(0, y, width, 2);
+
+  float pad = 24;
+  float col = (width - pad * 2) / 5.0;
+  String mover = "" + Character.toUpperCase(jugador.controles.get("arriba"))
     + Character.toUpperCase(jugador.controles.get("izquierda"))
     + Character.toUpperCase(jugador.controles.get("abajo"))
     + Character.toUpperCase(jugador.controles.get("derecha"));
-  String linea1 = movimiento + ": mover   |   "
-    + Character.toUpperCase(jugador.controles.get("torre")) + ": subir / bajar de la torre   |   "
-    + Character.toUpperCase(jugador.controles.get("tienda")) + ": tienda   |   P: pausa";
-  texto(linea1, width/2, centroY - 20, round(tam), color(245), CENTER);
+  controlUI(pad, y + 17, "MOVIMIENTO", mover, "Mover al jugador");
+  controlUI(pad + col, y + 17, "ATAQUE", "CLICK IZQ.", "Atacar con el arma equipada");
 
-  char teclaSaltoChar = jugador.controles.get("saltar");
-  String teclaSalto = teclaSaltoChar == ' ' ? "ESPACIO" : str(Character.toUpperCase(teclaSaltoChar));
-  String teclaAlcance = str(Character.toUpperCase(jugador.controles.get("alcance")));
-  String estadoAlcance = mostrarAlcanceTorreta ? "ON" : "OFF";
-  String linea2 = teclaSalto + ": saltar barreras   |   " + teclaAlcance
-    + ": vista de torreta siempre (" + estadoAlcance + ")";
-  texto(linea2, width/2, centroY + 2, round(tam), color(190, 235, 255), CENTER);
+  char saltoChar = jugador.controles.get("saltar");
+  String salto = saltoChar == ' ' ? "ESPACIO" : str(Character.toUpperCase(saltoChar));
+  controlUI(pad + col * 2, y + 17, "SALTO", salto, "Cruzar barreras");
 
   String teclaBarrera = str(Character.toUpperCase(jugador.controles.get("barrera")));
-  String linea3 = modoBarrera
-    ? "CLICK IZQ. / ARRASTRA: colocar bloque   |   COSTO: " + round(COSTO_BARRERA_MADERA) + " madera   |   " + teclaBarrera + ": salir del modo barrera"
-    : "CLICK IZQ.: atacar   |   CLICK DER.: construir torreta ($" + COSTO_TORRE + ")   |   " + teclaBarrera + ": modo barrera";
-  texto(linea3, width/2, centroY + 24, round(tam), color(255, 225, 165), CENTER);
+  controlUI(pad + col * 3, y + 17, "CONSTRUCCION", teclaBarrera,
+    modoBarrera ? "Modo activo: arrastrar" : "Activar modo barrera");
 
-  String estadoArma = "ARMA: " + jugador.arma.nombre
-    + (jugador.armas.size() > 1 ? "  [1-" + jugador.armas.size() + "]" : "")
-    + "     MADERA: " + round(madera) + "/" + round(MADERA_MAXIMA);
-  if (modoBarrera) estadoArma += "     GRILLA " + CELDA + "x" + CELDA;
-  texto(estadoArma, width/2, centroY + 47, max(11, round(tam - 1)), color(205, 215, 205), CENTER);
+  String teclaTorre = str(Character.toUpperCase(jugador.controles.get("torre")));
+  String teclaTienda = str(Character.toUpperCase(jugador.controles.get("tienda")));
+  String contexto = jugador.enTorre ? teclaTienda + " TIENDA | " + teclaTorre + " BAJAR"
+    : teclaTorre + " SUBIR | P PAUSA";
+  controlUI(pad + col * 4, y + 17, "TORRE / MENU", contexto, "Acciones contextuales");
+  rectMode(CENTER);
+}
+
+void controlUI(float x, float y, String titulo, String tecla, String ayuda) {
+  texto(titulo, x, y, 12, color(135, 195, 165), LEFT);
+  float anchoTecla = min(150, max(76, textWidth(tecla) + 24));
+  noStroke();
+  fill(54, 75, 68);
+  rectMode(CORNER);
+  rect(x, y + 12, anchoTecla, 27, 5);
+  texto(tecla, x + anchoTecla/2, y + 25, 15, color(255), CENTER);
+  texto(ayuda, x, y + 53, 12, color(190, 205, 205), LEFT);
 }
 
 void registrarGasto(int monto, float x, float y) {
