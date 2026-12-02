@@ -341,3 +341,8 @@ Las oleadas incorporan seis arquetipos nuevos además de los caminantes, corredo
 - **Sanador:** cura a los zombies cercanos y se reconoce por su aura.
 
 La aparición de los nuevos tipos se desbloquea progresivamente desde las primeras oleadas avanzadas. Los zombies personalizados siguen usando vida, velocidad, radio, daño, cadencia, puntos, botín, aceleración, salto, vuelo y trazos visuales. La aceleración se conserva también en las partidas guardadas.
+
+
+## Tutorial interactivo
+
+Desde el menú principal se puede iniciar el tutorial guiado. Enseña movimiento, entrada y salida de la torre, la condición obligatoria de estar dentro para abrir la tienda, compras y recursos, torretas, barreras, combate, cambio de armas, salto y tipos de zombies. Cada etapa se completa realizando la acción correspondiente; las oleadas quedan pausadas hasta finalizarlo. Se puede omitir con ESC.
