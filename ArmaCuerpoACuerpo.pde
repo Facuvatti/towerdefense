@@ -167,8 +167,7 @@ class ArmaCuerpoACuerpo extends Arma {
     strokeCap(ROUND);
     strokeJoin(ROUND);
 
-    {
-      // Mango oscuro con una franja de cuero y remate metalico.
+    // Mango oscuro con una franja de cuero y remate metalico.
       stroke(65, 43, 29, alfa);
       strokeWeight(6);
       line(-10, 0, 0, 0);
@@ -212,7 +211,6 @@ class ArmaCuerpoACuerpo extends Arma {
       stroke(115, 125, 125, alfa * 0.6);
       strokeWeight(0.8);
       line(3, ancho * 0.55, largo - 6, ancho * 0.42);
-    }
 
     popStyle();
   }
