@@ -74,6 +74,12 @@ Minimamente tiene que haber:
 
 ### Interfaz gráfica
 
+Durante la partida, la interfaz se organiza en dos franjas independientes del mapa:
+- **Barra superior:** vida del jugador y la torre, oleada, puntaje, arma/munición, monedas, materiales y madera disponible con una barra de progreso.
+- **Barra inferior:** controles permanentes en tarjetas de alto contraste, con teclas destacadas y descripciones breves. Incluye movimiento, ataque, torretas, salto, barreras, torre/tienda y cambio de arma.
+- El área jugable queda entre ambas franjas; el movimiento del jugador respeta esos límites.
+- La tienda usa un panel más amplio y tipografía más grande para facilitar la lectura.
+
 - Barra de vida del jugador de la torre y su munición
 
 ## Deseable
