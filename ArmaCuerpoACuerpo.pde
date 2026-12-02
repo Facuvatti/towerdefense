@@ -11,6 +11,22 @@ class MuestraTrayectoria {
   }
 }
 
+// Evento generado por el arma al contactar un objetivo.
+// El impulso se calcula desde la geometria y el punto de contacto del arma.
+class ImpactoArma {
+  PVector puntoContacto;
+  PVector impulso;
+  int dano;
+  String armaNombre;
+
+  ImpactoArma(PVector puntoContacto, PVector impulso, int dano, String armaNombre) {
+    this.puntoContacto = puntoContacto.copy();
+    this.impulso = impulso.copy();
+    this.dano = dano;
+    this.armaNombre = armaNombre;
+  }
+}
+
 // ArmaCuerpoACuerpo resuelve ataques por cono, barrido circular o estocada lineal.
 class ArmaCuerpoACuerpo extends Arma {
   static final int CONO = 0;
@@ -47,14 +63,11 @@ class ArmaCuerpoACuerpo extends Arma {
 
     for (Zombie zombie : zombies) {
       if (zombie.murio() || !alcanzaObjetivo(jugador, zombie, direccion)) continue;
-      zombie.herir(dano);
-      particulas.sangre(zombie.pos, 6);
 
-      PVector empuje = PVector.sub(zombie.pos, jugador.pos);
-      if (empuje.magSq() > 0.001) {
-        empuje.normalize().mult(tipoAtaque == CIRCULAR ? 1.6 : 0.8);
-        zombie.vel.add(empuje);
-      }
+      // El arma genera el impacto; la entidad receptora aplica dano e impulso.
+      ImpactoArma impacto = crearImpacto(jugador, zombie, direccion);
+      zombie.recibirImpactoArma(impacto);
+      particulas.sangre(impacto.puntoContacto, 6);
     }
   }
 
@@ -78,6 +91,42 @@ class ArmaCuerpoACuerpo extends Arma {
     float anguloObjetivo = haciaZombie.heading();
     float diferencia = atan2(sin(anguloObjetivo - anguloAtaque), cos(anguloObjetivo - anguloAtaque));
     return abs(diferencia) <= apertura * 0.5;
+  }
+
+  // Calcula el punto de contacto sobre la hoja y empuja desde ese punto hacia el objetivo.
+  // En el barrido circular, la hoja se considera orientada radialmente hacia cada objetivo.
+  ImpactoArma crearImpacto(Jugador jugador, Zombie zombie, PVector direccionAtaque) {
+    PVector direccionHoja = direccionAtaque.copy();
+
+    if (tipoAtaque == CIRCULAR) {
+      PVector radial = PVector.sub(zombie.pos, jugador.pos);
+      if (radial.magSq() > 0.0001) direccionHoja = radial.normalize();
+    }
+
+    PVector inicioHoja = PVector.add(
+      jugador.pos,
+      PVector.mult(direccionHoja, jugador.radio + 13)
+    );
+    PVector haciaObjetivo = PVector.sub(zombie.pos, inicioHoja);
+    float recorridoSobreHoja = constrain(
+      haciaObjetivo.dot(direccionHoja), 0, largoVisual()
+    );
+    PVector puntoContacto = PVector.add(
+      inicioHoja,
+      PVector.mult(direccionHoja, recorridoSobreHoja)
+    );
+
+    PVector direccionEmpuje = PVector.sub(zombie.pos, puntoContacto);
+    if (direccionEmpuje.magSq() < 0.0001) {
+      direccionEmpuje.set(direccionHoja);
+    } else {
+      direccionEmpuje.normalize();
+    }
+
+    float fuerza = tipoAtaque == CIRCULAR ? 1.1
+      : (tipoAtaque == LINEAL ? 0.95 : 0.85);
+    PVector impulso = PVector.mult(direccionEmpuje, fuerza);
+    return new ImpactoArma(puntoContacto, impulso, dano, nombre);
   }
 
   String detalle() {
@@ -163,6 +212,139 @@ class ArmaCuerpoACuerpo extends Arma {
     }
 
     popStyle();
+  }
+
+  boolean animacionActiva(int ahora) {
+    return inicioAnimacionMs >= 0 && ahora - inicioAnimacionMs < duracionAnimacion;
+  }
+
+  float progresoActual(int ahora) {
+    if (!animacionActiva(ahora)) return 1;
+    return constrain((ahora - inicioAnimacionMs) / (float) duracionAnimacion, 0, 1);
+  }
+
+  float desfaseActual(Jugador jugador, int ahora) {
+    if (!animacionActiva(ahora)) return 0;
+    return atan2(
+      sin(anguloAtaque - jugador.angulo),
+      cos(anguloAtaque - jugador.angulo)
+    );
+  }
+
+  // Una unica pose compartida por el arma, sus manos y la estela.
+  float rotacionActual(Jugador jugador, int ahora) {
+    if (!animacionActiva(ahora)) return 0;
+
+    float progreso = progresoActual(ahora);
+    float desfase = desfaseActual(jugador, ahora);
+
+    if (tipoAtaque == CIRCULAR) return desfase + progreso * TWO_PI;
+
+    if (tipoAtaque == CONO) {
+      float medioArco = apertura * 0.5;
+      if (progreso < 0.18) {
+        float fase = progreso / 0.18;
+        float suave = fase * fase * (3 - 2 * fase);
+        return desfase - medioArco * suave;
+      } else if (progreso < 0.82) {
+        float fase = (progreso - 0.18) / 0.64;
+        float suave = fase * fase * (3 - 2 * fase);
+        return desfase + lerp(-medioArco, medioArco, suave);
+      }
+
+      float fase = (progreso - 0.82) / 0.18;
+      float suave = fase * fase * (3 - 2 * fase);
+      return desfase + lerp(medioArco, 0, suave);
+    }
+
+    return desfase;
+  }
+
+  float avanceActual(Jugador jugador, int ahora) {
+    if (!animacionActiva(ahora) || tipoAtaque != LINEAL) return 0;
+
+    float progreso = progresoActual(ahora);
+    float distancia = max(0, alcance - (jugador.radio + 11 + largoVisual() - 1));
+    float extension;
+
+    if (progreso < 0.43) {
+      float fase = progreso / 0.43;
+      extension = 1 - pow(1 - fase, 3);
+    } else if (progreso < 0.57) {
+      extension = 1;
+    } else {
+      float fase = (progreso - 0.57) / 0.43;
+      extension = 1 - fase * fase * (3 - 2 * fase);
+    }
+
+    return distancia * extension;
+  }
+
+  void dibujarBrazo(PVector hombro, PVector mano, float lado, color colorManga) {
+    PVector vectorBrazo = PVector.sub(mano, hombro);
+    if (vectorBrazo.magSq() < 0.001) return;
+
+    PVector direccion = vectorBrazo.copy().normalize();
+    PVector perpendicular = new PVector(-direccion.y, direccion.x);
+    PVector codo = PVector.add(hombro, PVector.mult(vectorBrazo, 0.48));
+    codo.add(PVector.mult(perpendicular, lado * 5.5));
+
+    pushStyle();
+    strokeCap(ROUND);
+    strokeJoin(ROUND);
+
+    // Manga con contorno oscuro y luz en el borde superior.
+    stroke(lerpColor(colorManga, color(0), 0.38));
+    strokeWeight(8.2);
+    line(hombro.x, hombro.y, codo.x, codo.y);
+    stroke(colorManga);
+    strokeWeight(5.8);
+    line(hombro.x, hombro.y, codo.x, codo.y);
+
+    // Antebrazo y mano en tono piel.
+    stroke(176, 132, 101);
+    strokeWeight(5.8);
+    line(codo.x, codo.y, mano.x, mano.y);
+    stroke(238, 199, 164);
+    strokeWeight(3.7);
+    line(codo.x + perpendicular.x * 0.8, codo.y + perpendicular.y * 0.8,
+         mano.x + perpendicular.x * 0.8, mano.y + perpendicular.y * 0.8);
+
+    noStroke();
+    fill(202, 158, 125);
+    ellipse(mano.x, mano.y, 7, 6);
+    fill(239, 197, 162);
+    ellipse(mano.x + direccion.x * 1.0, mano.y + direccion.y * 1.0, 4.8, 4.5);
+
+    popStyle();
+  }
+
+  // Brazo libre: acompana el esfuerzo con un pequeno contrapeso.
+  void mostrarBrazoApoyo(Jugador jugador, color colorManga) {
+    int ahora = millis();
+    float progreso = progresoActual(ahora);
+    float rotacion = rotacionActual(jugador, ahora);
+    float avance = avanceActual(jugador, ahora);
+
+    PVector hombro = new PVector(1, -5.5);
+    PVector mano = new PVector(
+      5 + min(3, avance * 0.07),
+      -jugador.radio * 0.82 - sin(progreso * PI) * 2.6
+    );
+    mano.rotate(-rotacion * 0.20);
+    dibujarBrazo(hombro, mano, -1, colorManga);
+  }
+
+  // El brazo principal termina exactamente en la empunadura del arma.
+  void mostrarBrazoPrincipal(Jugador jugador, color colorManga) {
+    int ahora = millis();
+    float rotacion = rotacionActual(jugador, ahora);
+    float avance = avanceActual(jugador, ahora);
+
+    PVector hombro = new PVector(2, 5.5);
+    PVector mano = new PVector(jugador.radio + 6 + avance, 0);
+    mano.rotate(rotacion);
+    dibujarBrazo(hombro, mano, 1, colorManga);
   }
 
   PVector interpolar(PVector a, PVector b, float t) {
@@ -307,54 +489,12 @@ class ArmaCuerpoACuerpo extends Arma {
 
   void mostrar(Jugador jugador) {
     int ahora = millis();
-    boolean animando = inicioAnimacionMs >= 0 &&
-      ahora - inicioAnimacionMs < duracionAnimacion;
-    float progreso = animando
-      ? constrain((ahora - inicioAnimacionMs) / (float) duracionAnimacion, 0, 1)
-      : 1;
-
-    // La referencia angular queda fijada al iniciar el ataque, aunque se mueva el mouse.
-    float desfaseAtaque = animando
-      ? atan2(sin(anguloAtaque - jugador.angulo), cos(anguloAtaque - jugador.angulo))
-      : 0;
-    float rotacion = desfaseAtaque;
-    float avance = 0;
+    boolean animando = animacionActiva(ahora);
+    float progreso = progresoActual(ahora);
+    float desfaseAtaque = desfaseActual(jugador, ahora);
+    float rotacion = rotacionActual(jugador, ahora);
+    float avance = avanceActual(jugador, ahora);
     float largo = largoVisual();
-
-    if (animando && tipoAtaque == CIRCULAR) {
-      // Empieza en guardia, completa los 360 grados y vuelve al mismo angulo.
-      rotacion += progreso * TWO_PI;
-    } else if (animando && tipoAtaque == CONO) {
-      // Preparacion, barrido completo y recuperacion hasta la posicion de guardia.
-      float medioArco = apertura * 0.5;
-      if (progreso < 0.18) {
-        float fase = progreso / 0.18;
-        float suave = fase * fase * (3 - 2 * fase);
-        rotacion -= medioArco * suave;
-      } else if (progreso < 0.82) {
-        float fase = (progreso - 0.18) / 0.64;
-        float suave = fase * fase * (3 - 2 * fase);
-        rotacion = desfaseAtaque + lerp(-medioArco, medioArco, suave);
-      } else {
-        float fase = (progreso - 0.82) / 0.18;
-        float suave = fase * fase * (3 - 2 * fase);
-        rotacion = desfaseAtaque + lerp(medioArco, 0, suave);
-      }
-    } else if (animando && tipoAtaque == LINEAL) {
-      // La estocada recorre todo el alcance visual y luego vuelve a guardia.
-      float distancia = max(0, alcance - (jugador.radio + 11 + largo - 1));
-      float extension;
-      if (progreso < 0.43) {
-        float fase = progreso / 0.43;
-        extension = 1 - pow(1 - fase, 3);
-      } else if (progreso < 0.57) {
-        extension = 1;
-      } else {
-        float fase = (progreso - 0.57) / 0.43;
-        extension = 1 - fase * fase * (3 - 2 * fase);
-      }
-      avance = distancia * extension;
-    }
 
     float escala = jugador.enTorre ? 1.2 : 1;
     PVector centroVisual = new PVector(
