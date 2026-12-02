@@ -4,6 +4,7 @@ class Jugador extends Entidad {
   PVector apuntado = new PVector(1, 0);
   float anguloCuerpo = 0;
   boolean orientacionInicializada = false;
+  final float ESCALA_VISUAL = 1.35;
   boolean enTorre = false;
   int municion = 60, municionMax = 150, sinBalasT = 0;
   ArrayList<Arma> armas = new ArrayList<Arma>();   // armas compradas
@@ -522,7 +523,7 @@ class Jugador extends Entidad {
     fill(0, 70);
     ellipse(0, 4, radio*2.4 * (1 - elevacion / max(1, radio*3)), radio*1.6);
     translate(0, -elevacion);
-    scale(1.35);  // Mayor presencia visual sin alterar las proporciones del personaje.
+    scale(ESCALA_VISUAL);  // Escala unica compartida con el arma y su trayectoria.
     if (enTorre) scale(1.2);
     rotate(anguloCuerpo + giroAtaque);
     rectMode(CENTER);
