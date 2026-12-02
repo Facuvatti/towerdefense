@@ -287,8 +287,8 @@ class ArmaCuerpoACuerpo extends Arma {
 
     if (tipoAtaque == CONO) {
       float pulso = animacionActiva(ahora) ? pulsoPuño(progreso, 0.72, 0.25) : 0;
-      codo = new PVector(7.3 + pulso * 1.8, 7.2 + pulso * 0.5);
-      mano = new PVector(10.0 + pulso * 5.2, 4.0 + pulso * 0.4);
+      codo = new PVector(7.3 + pulso * 1.5, 7.2 + pulso * 0.5);
+      mano = new PVector(10.0 + pulso * 4.2, 4.0 + pulso * 0.4);
     } else {
       float giro = rotacionActual(jugador, ahora) * -0.12;
       codo = new PVector(7.0, 7.2);
@@ -311,8 +311,8 @@ class ArmaCuerpoACuerpo extends Arma {
     if (tipoAtaque == CONO) {
       float progreso = progresoActual(ahora);
       float pulso = animacionActiva(ahora) ? pulsoPuño(progreso, 0.27, 0.25) : 0;
-      codo = new PVector(7.3 + pulso * 1.8, -7.2 - pulso * 0.5);
-      mano = new PVector(10.0 + pulso * 5.2, -4.0 - pulso * 0.4);
+      codo = new PVector(7.3 + pulso * 1.5, -7.2 - pulso * 0.5);
+      mano = new PVector(10.0 + pulso * 4.2, -4.0 - pulso * 0.4);
     } else {
       float rotacion = rotacionActual(jugador, ahora);
       float avance = avanceActual(jugador, ahora);
