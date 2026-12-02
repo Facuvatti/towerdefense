@@ -241,10 +241,12 @@ class BaseDatos {
   Arma armaPorRegistro(JSONObject reg) {
     String id=reg.getString("creacionId","");
     if(id.length()>0) {
+      // Reutiliza la instancia del catalogo para que la tienda reconozca que ya fue comprada.
+      for(Arma a:catalogo) if(a.creacionId.equals(id)) return a;
       JSONObject def=buscarCreacion(id);
       if(def!=null) return new ArmaDeFuego(def);
     }
-    String nombre=reg.getString("nombre","Pistola");
+    String nombre=reg.getString("nombre","Golpe");
     for(Arma a:catalogo) if(a.nombre.equals(nombre)) return a;
     return catalogo.get(0);
   }
