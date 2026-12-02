@@ -342,6 +342,10 @@ Las oleadas incorporan seis arquetipos nuevos además de los caminantes, corredo
 
 La aparición de los nuevos tipos se desbloquea progresivamente desde las primeras oleadas avanzadas. Los zombies personalizados siguen usando vida, velocidad, radio, daño, cadencia, puntos, botín, aceleración, salto, vuelo y trazos visuales. La aceleración se conserva también en las partidas guardadas.
 
+### Orbes de mutación
+
+Los orbes violetas empiezan a aparecer a partir de la ronda 7. Solo pueden absorberlos los cuatro arquetipos originales: caminante, corredor, tanque y jefe. Los seis tipos especiales nuevos y los zombies personalizados no los persiguen ni pueden recogerlos. Al absorber uno, el zombie cambia su color y silueta, gana placas y crestas violetas y queda rodeado por un aura pulsante más intensa con partículas orbitales.
+
 
 ## Tutorial interactivo
 
