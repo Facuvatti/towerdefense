@@ -42,6 +42,7 @@ class ArmaCuerpoACuerpo extends Arma {
     anguloAtaque = jugador.angulo;
     inicioAnimacionMs = millis();
     ultimaMuestraMs = -1;
+    trayectoria.clear();
 
     PVector direccion = jugador.apuntado.copy();
     if (direccion.magSq() < 0.0001) direccion.set(1, 0);
