@@ -43,7 +43,7 @@ El cursor apunta el arma. Con click izquierdo el jugador ataca con el arma equip
 Con `E` (configurable) el jugador se sube o se baja de la torre central, estando cerca de ella. Hay un cooldown entre subir y bajar.
 Con `B` (configurable) entra o sale del modo construcción: arrastrando el click izquierdo dibuja barreras en vez de atacar.
 Con `ESPACIO` (configurable) salta las barreras durante un breve tiempo sin reducir la velocidad del jugador.
-Con `T` (configurable) activa o desactiva la vista permanente del alcance y la posición de la torreta sobre el cursor. Al hacer click derecho, esa previsualización también aparece brevemente con una animación; si la posición no es válida, muestra el motivo.
+Con `T` (configurable) activa o desactiva la vista permanente del alcance y la posición de la torreta sobre el cursor. También muestra, con relleno semitransparente, las zonas donde no se pueden construir torretas: un radio de 90 px alrededor de cada torreta y un margen de 46 px alrededor de cada barrera. Al desactivar `T`, esas zonas se ocultan. Al hacer click derecho, la previsualización de colocación también aparece brevemente con una animación; si la posición no es válida, muestra el motivo.
 Estando arriba de la torre, con `Q` (configurable) abre la tienda. Con las teclas `1` a `9` cambia entre las armas compradas.
 
 ## Assets
