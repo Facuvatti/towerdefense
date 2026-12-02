@@ -39,8 +39,7 @@ Si la destruyen todavia tenes chance, pero es más dificil sobrevivir.
 ## Controles: Interacción del usuario
 
 El usuario mueve al personaje con las teclas `W` `A` `S` `D`, por defecto. Pero puede cambiar los controles.
-El cursor apunta el arma.
-Desde la ubicación del jugador hacia el mouse es la dirección y sentido en el que van a ir las balas que salgan de su arma.
+El cursor apunta el arma. Con click izquierdo el jugador ataca con el arma equipada: las armas de fuego disparan proyectiles y las cuerpo a cuerpo aplican su zona de impacto hacia el cursor.
 Con `E` (configurable) el jugador se sube o se baja de la torre central, estando cerca de ella. Hay un cooldown entre subir y bajar.
 Con `B` (configurable) entra o sale del modo construcción: arrastrando el click izquierdo dibuja barreras en vez de disparar.
 Con `ESPACIO` (configurable) salta las barreras durante un breve tiempo sin reducir la velocidad del jugador.
@@ -270,23 +269,30 @@ Zombie tipo 3: aparece cada 5 oleadas (uno más cada vez). Mucha vida, lento, pe
 Está dentro de la torre: solo se abre estando arriba, y pausa el juego mientras está abierta. Si la torre cae, no hay más tienda.
 Se compra con monedas (y materiales para mejorar la torre):
 
-- Armas: Escopeta ($250), Francotirador ($350), Ametralladora ($450). Las compradas se pueden volver a equipar gratis.
+- Armas cuerpo a cuerpo: Espada ($300), con barrido giratorio de 360°; Cuchillo ($400), con estocada lineal de largo alcance y alto daño.
+- Armas de fuego: Escopeta ($250), Francotirador ($350), Ametralladora ($450). Las armas compradas se pueden volver a equipar gratis.
 - Munición +30 ($40), botiquín +50 vida ($50), reparar torre +150 ($60).
 - Mejorar torre: nivel `n` a `n+1` cuesta `$120·n` y `n` materiales. Cada nivel da +200 de vida máxima, la repara 200 y le agrega una bandera (dorada al nivel máximo, 5).
 
 `ItemTienda` sabe su nombre, detalle, precio, si está disponible y qué hace al comprarse.
 
-### Arma (`Arma.pde`)
+### Armas (`Arma.pde`, `ArmaDeFuego.pde`, `ArmaCuerpoACuerpo.pde`)
 
-Define cómo dispara el jugador: daño, cooldown, cantidad de perdigones, dispersión, velocidad y alcance de la bala, cuántos zombies atraviesa, retroceso y su aspecto.
-`disparar(boca, dir)` crea las balas. `catalogo` tiene todas las armas; la primera (Pistola) es la inicial.
+`Arma` es la clase base abstracta: contiene los atributos comunes (nombre, precio, daño, cooldown y color) y define el contrato polimórfico `atacar()`, `mostrar()` y `detalle()`. El inventario y el catálogo usan `ArrayList<Arma>`, por lo que contienen instancias de distintas subclases.
 
-| Arma | Daño | Disparos/min | Particularidad |
-|---|---|---|---|
-| Pistola | 25 | ~430 | Inicial |
-| Escopeta | 18 x6 | ~90 | Perdigones abiertos, poco alcance |
-| Francotirador | 120 | ~65 | Atraviesa 3 zombies |
-| Ametralladora | 14 | ~860 | Gasta munición muy rápido |
+- `ArmaDeFuego` concentra los atributos exclusivos de los proyectiles: perdigones, dispersión, velocidad, alcance, perforación, retroceso, largo y trazos visuales. Consume munición y genera instancias de `Bala`.
+- `ArmaCuerpoACuerpo` implementa tres geometrías de impacto: cono angular, barrido circular y estocada lineal. Cada ataque aplica daño una vez a los zombies alcanzados y reproduce su animación.
+- `catalogo` contiene las instancias disponibles para la tienda. El jugador comienza con el golpe de cono agudo.
+
+| Arma | Daño | Ataque |
+|---|---:|---|
+| Golpe | 18 | Cono de 60°, inicial |
+| Espada | 28 | Barrido de 360°, $300 |
+| Cuchillo | 78 | Estocada lineal de largo alcance, $400 |
+| Pistola | 25 | Proyectil |
+| Escopeta | 18 x6 | Perdigones abiertos, poco alcance |
+| Francotirador | 120 | Atraviesa 3 zombies |
+| Ametralladora | 14 | Cadencia alta |
 
 ### Munición del jugador
 
