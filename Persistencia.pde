@@ -315,6 +315,7 @@ class BaseDatos {
       o.setFloat("ax",z.acc.x); o.setFloat("ay",z.acc.y); o.setFloat("radio",z.radio); o.setFloat("velMax",z.velMax);
       o.setInt("vida",z.vida); o.setInt("vidaMax",z.vidaMax); o.setInt("dano",z.dano); o.setInt("cooldown",z.cooldown);
       o.setInt("tipo",z.tipo); o.setInt("puntos",z.puntos); o.setInt("botin",z.botin);
+      o.setFloat("aceleracion",z.acel);
       o.setBoolean("puedeSaltar",z.puedeSaltar); o.setBoolean("volador",z.volador);
       o.setInt("ataqueHaceMs",max(0,millis()-z.ultimoAtaque)); o.setString("creacionId",z.creacionId);
       zs.append(o);
@@ -428,6 +429,7 @@ class BaseDatos {
       z.acc.set(o.getFloat("ax",0),o.getFloat("ay",0)); z.radio=o.getFloat("radio",z.radio);
       z.velMax=o.getFloat("velMax",z.velMax); z.vidaMax=o.getInt("vidaMax",z.vidaMax); z.vida=o.getInt("vida",z.vidaMax);
       z.dano=o.getInt("dano",z.dano); z.cooldown=o.getInt("cooldown",z.cooldown);
+      z.acel=o.getFloat("aceleracion",z.acel);
       z.puntos=o.getInt("puntos",z.puntos); z.botin=o.getInt("botin",z.botin);
       z.puedeSaltar=o.getBoolean("puedeSaltar",z.puedeSaltar);
       z.volador=o.getBoolean("volador",z.volador);
