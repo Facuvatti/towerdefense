@@ -327,3 +327,17 @@ Entre oleadas recibe +20 balas, para no quedar trabado.
 - `repartir_enemigos(int cantidad_enemigos, boolean[] lados)`: reparte la cantidad total de enemigos entre los lados elegidos de forma aleatoria y acumulativa, de modo que la suma de las proporciones no supere el total.
 - `inicializar_enemigos(int[] enemigos, boolean[] lados, int margen)`: instancia los zombies en las posiciones correspondientes a cada lado, distribuyendolos a lo largo del borde del mapa.
 - `iniciar_oleada()`: orquesta el inicio de una oleada: calcula la cantidad de lados segun la progresion, elige los lados, calcula la cantidad de enemigos con crecimiento exponencial y los instancia. Tambien controla la condicion de fin de oleada.
+
+
+## Variedad de zombies
+
+Las oleadas incorporan seis arquetipos nuevos además de los caminantes, corredores, tanques y jefes:
+
+- **Saltador:** usa el atributo `puedeSaltar` para cruzar barreras.
+- **Volador:** usa `volador` para ignorar las barreras y atacar por ruta directa.
+- **Demoledor:** lento, resistente y con daño multiplicado contra las barreras.
+- **Berserker:** acelera a medida que pierde vida.
+- **Regenerador:** recupera vida periódicamente.
+- **Sanador:** cura a los zombies cercanos y se reconoce por su aura.
+
+La aparición de los nuevos tipos se desbloquea progresivamente desde las primeras oleadas avanzadas. Los zombies personalizados siguen usando vida, velocidad, radio, daño, cadencia, puntos, botín, aceleración, salto, vuelo y trazos visuales. La aceleración se conserva también en las partidas guardadas.
