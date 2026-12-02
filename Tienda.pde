@@ -89,9 +89,9 @@ class Tienda {
   float px, py, pw, alto;   // geometria del panel, adaptada a la resolucion
 
   void acomodar() {
-    pw = min(600, width * 0.82);
-    alto = min(42, (height - 150.0) / (items.size() + 2));
-    float ph = 70 + items.size() * alto + 40;
+    pw = min(760, width * 0.88);
+    alto = min(54, (height - 190.0) / (items.size() + 2));
+    float ph = 82 + items.size() * alto + 48;
     px = (width - pw) / 2;
     py = max(55, (height - ph) / 2);
   }
@@ -116,7 +116,7 @@ class Tienda {
     items.add(indicePistola,new ItemTienda(T_ARMA,arma));
   }
 
-  float filaY(int i) { return py + 70 + i * alto; }
+  float filaY(int i) { return py + 82 + i * alto; }
 
   int filaBajoMouse() {
     acomodar();
@@ -144,20 +144,20 @@ class Tienda {
     fill(0, 140); rect(0, 46, width, height - 46);
     fill(28, 24, 22); rect(px, py, pw, ph);
     fill(70, 58, 48); rect(px, py, pw, 4); rect(px, py + ph - 4, pw, 4);
-    texto("TIENDA DE LA TORRE", width/2, py + 26, 24, color(255, 220, 80), CENTER);
+    texto("TIENDA DE LA TORRE", width/2, py + 30, 29, color(255, 220, 80), CENTER);
     color saldoColor = dineroFlashT > 0 ? color(255, 255, 190) : color(210);
     texto("Nivel de torre " + torre.nivel + "   |   $ " + monedas + "   |   MAT " + materiales,
-          width/2, py + 52, 13, saldoColor, CENTER);
+          width/2, py + 61, 16, saldoColor, CENTER);
     int hover = filaBajoMouse();
     for (int i = 0; i < items.size(); i++) {
       ItemTienda it = items.get(i);
       float y = filaY(i);
       boolean activo = it.disponible() && it.alcanza();
       fill(i == hover && it.disponible() ? color(70, 62, 52) : color(44, 38, 34)); rect(px + 12, y, pw - 24, alto - 6);
-      texto(it.nombre(), px + 26, y + 13, 15, it.disponible() ? color(240) : color(130), LEFT);
-      texto(it.detalle(), px + 26, y + 29, 11, color(160), LEFT);
+      texto(it.nombre(), px + 26, y + 17, 18, it.disponible() ? color(240) : color(130), LEFT);
+      texto(it.detalle(), px + 26, y + 40, 14, color(160), LEFT);
       color cb = !it.disponible() ? color(110) : (activo ? color(120, 240, 130) : color(230, 90, 80));
-      texto(it.boton(), px + pw - 26, y + 20, 14, cb, RIGHT);
+      texto(it.boton(), px + pw - 26, y + 28, 17, cb, RIGHT);
     }
     if (gastoT > 0) {
       float avanceGasto = 1 - gastoT / 48.0;
@@ -166,7 +166,7 @@ class Tienda {
             color(255, 238, 150, alfaGasto), CENTER);
     }
     String pie = mensajeT > 0 ? mensaje : Character.toUpperCase(jugador.controles.get("tienda")) + ": cerrar   |   1-" + jugador.armas.size() + ": cambiar arma";
-    texto(pie, width/2, py + ph - 22, 13, mensajeT > 0 ? color(255, 220, 80) : color(170), CENTER);
+    texto(pie, width/2, py + ph - 25, 16, mensajeT > 0 ? color(255, 220, 80) : color(170), CENTER);
     if (mensajeT > 0) mensajeT--;
     rectMode(CENTER);
   }
