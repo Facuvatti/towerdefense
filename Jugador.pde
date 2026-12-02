@@ -2,6 +2,8 @@
 class Jugador extends Entidad {
   HashMap<String, Character> controles = new HashMap<String, Character>();
   PVector apuntado = new PVector(1, 0);
+  float anguloCuerpo = 0;
+  boolean orientacionInicializada = false;
   boolean enTorre = false;
   int municion = 60, municionMax = 150, sinBalasT = 0;
   ArrayList<Arma> armas = new ArrayList<Arma>();   // armas compradas
@@ -37,6 +39,7 @@ class Jugador extends Entidad {
   void reiniciar(float x, float y) {
     pos.set(x, y); vel.mult(0); vida = vidaMax; ultimoAtaque = 0;
     enTorre = false; ultimoCambioTorre = -10000;
+    anguloCuerpo = 0; orientacionInicializada = false;
     inicioSaltoMs = finSaltoMs = -1;
     ultimoSaltoMs = -10000; duracionActualSaltoMs = DURACION_SALTO;
     saltoConDestino = false;
@@ -215,6 +218,77 @@ class Jugador extends Entidad {
     return (b != null && b) ? 1 : 0;
   }
 
+  // El cuerpo mira principalmente al objetivo, pero acompana la direccion real
+  // del desplazamiento con un giro corto y suavizado.
+  void actualizarOrientacionCuerpo() {
+    if (!orientacionInicializada) {
+      anguloCuerpo = angulo;
+      orientacionInicializada = true;
+      return;
+    }
+
+    float velocidad = constrain(vel.mag() / max(0.1, velMax), 0, 1);
+    float direccionMovimiento = vel.magSq() > 0.05 ? vel.heading() : angulo;
+    float diferencia = atan2(
+      sin(direccionMovimiento - angulo),
+      cos(direccionMovimiento - angulo)
+    );
+    float inclinacion = constrain(diferencia, -0.65, 0.65) * 0.38 * velocidad;
+    float objetivo = angulo + inclinacion;
+    float delta = atan2(
+      sin(objetivo - anguloCuerpo),
+      cos(objetivo - anguloCuerpo)
+    );
+    anguloCuerpo += delta * 0.16;
+  }
+
+  // Dibuja cada tramo del brazo como un cuadrilatero de esquinas rectas.
+  void dibujarSegmentoRectangular(PVector desde, PVector hasta,
+                                  float grosor, color tono) {
+    PVector direccion = PVector.sub(hasta, desde);
+    if (direccion.magSq() < 0.001) return;
+    direccion.normalize();
+    PVector lateral = new PVector(-direccion.y, direccion.x);
+    lateral.mult(grosor * 0.5);
+
+    noStroke();
+    fill(tono);
+    beginShape(QUADS);
+    vertex(desde.x + lateral.x, desde.y + lateral.y);
+    vertex(hasta.x + lateral.x, hasta.y + lateral.y);
+    vertex(hasta.x - lateral.x, hasta.y - lateral.y);
+    vertex(desde.x - lateral.x, desde.y - lateral.y);
+    endShape(CLOSE);
+  }
+
+  // Brazo articulado con segmentos rectangulares y un guante angular.
+  // No usa lineas con extremos redondeados ni articulaciones circulares.
+  void dibujarBrazoRectangular(PVector hombro, PVector codo, PVector mano,
+                               color colorManga, boolean guante) {
+    PVector direccionMano = PVector.sub(mano, codo);
+    if (direccionMano.magSq() < 0.001) direccionMano.set(1, 0);
+    direccionMano.normalize();
+
+    dibujarSegmentoRectangular(hombro, codo, 7.2,
+      lerpColor(colorManga, color(0), 0.42));
+    dibujarSegmentoRectangular(hombro, codo, 5.4, colorManga);
+
+    dibujarSegmentoRectangular(codo, mano, 6.2,
+      color(70, 55, 48));
+    dibujarSegmentoRectangular(codo, mano, 4.5,
+      guante ? color(91, 69, 54) : color(204, 158, 124));
+
+    PVector inicioGuante = PVector.sub(mano, PVector.mult(direccionMano, 3.2));
+    PVector finGuante = PVector.add(mano, PVector.mult(direccionMano, 2.4));
+    dibujarSegmentoRectangular(inicioGuante, finGuante, 6.1,
+      guante ? color(46, 48, 58) : color(207, 164, 132));
+    dibujarSegmentoRectangular(
+      PVector.add(inicioGuante, new PVector(0, -0.7)),
+      PVector.add(finGuante, new PVector(0, -0.7)),
+      1.0, guante ? color(112, 103, 88) : color(238, 199, 164)
+    );
+  }
+
   void actualizar() {
     if (sinBalasT > 0) sinBalasT--;
     if (!enTorre && !(estaSaltando() && saltoConDestino)) {
@@ -225,6 +299,7 @@ class Jugador extends Entidad {
     if (apuntado.magSq() == 0) apuntado.set(1, 0);
     angulo = apuntado.heading();
     apuntado.normalize();
+    actualizarOrientacionCuerpo();
 
     if (enTorre) { pos.set(torre.pos); vel.mult(0); acc.mult(0); return; }
 
@@ -280,37 +355,105 @@ class Jugador extends Entidad {
   }
 
   void mostrar() {
-    if (cargaTorre() < 1) {   // indicador del cooldown de subir/bajar
+    if (cargaTorre() < 1) {
       noFill(); stroke(255, 220, 80, 200); strokeWeight(2);
       arc(pos.x, pos.y, radio*3.4, radio*3.4, -HALF_PI, -HALF_PI + TWO_PI*cargaTorre());
       noStroke(); strokeWeight(1);
     }
+
     float elevacion = alturaSalto();
-    pushMatrix(); translate(pos.x, pos.y);
-    noStroke(); fill(0, 70); ellipse(0, 4, radio*2.4 * (1 - elevacion / max(1, radio*3)), radio*1.6);
-    translate(0, -elevacion);
-    if (enTorre) scale(1.2);   // arriba de la torre se ve mas grande (altura)
-    rotate(angulo);
-    color cuerpo = flash > 0 ? color(255) : color(60, 110, 200);
+    int ahora = millis();
     ArmaCuerpoACuerpo armaCuerpo = arma instanceof ArmaCuerpoACuerpo
       ? (ArmaCuerpoACuerpo) arma : null;
+    float giroAtaque = armaCuerpo != null
+      ? armaCuerpo.rotacionCuerpoActual(this, ahora) : 0;
 
-    // El brazo de apoyo queda detras del torso; las armas de fuego conservan sus manos actuales.
+    pushMatrix();
+    translate(pos.x, pos.y);
+    noStroke();
+    fill(0, 70);
+    ellipse(0, 4, radio*2.4 * (1 - elevacion / max(1, radio*3)), radio*1.6);
+    translate(0, -elevacion);
+    if (enTorre) scale(1.2);
+    rotate(anguloCuerpo + giroAtaque);
+    rectMode(CENTER);
+
+    color cuerpo = flash > 0 ? color(255) : color(60, 110, 200);
+
+    // Botas y silueta trasera: el personaje ahora tiene volumen y direccion clara.
+    noStroke();
+    fill(lerpColor(cuerpo, color(0), 0.58));
+    rect(-5, -4.5, 8, 5);
+    rect(-5, 4.5, 8, 5);
+    fill(35, 39, 45);
+    rect(-8, -4.5, 5, 4);
+    rect(-8, 4.5, 5, 4);
+
     if (armaCuerpo != null) {
       armaCuerpo.mostrarBrazoApoyo(this, cuerpo);
     } else {
-      fill(230, 190, 150);
-      rect(radio*0.8, -radio*0.75, 7, 5);
-      rect(radio + 4, radio*0.5, 7, 5);
+      dibujarBrazoRectangular(new PVector(2, -6), new PVector(8, -10),
+        new PVector(17, -5), cuerpo, false);
     }
 
-    fill(cuerpo); rect(0, 0, radio*1.7, radio*2.2);
-    fill(lerpColor(cuerpo, color(0), 0.4)); rect(-radio*0.4, 0, radio*0.6, radio*1.6);
-    fill(90, 70, 45); rect(radio*0.15, 0, radio*1.2, radio*1.2);
-    fill(120, 95, 60); rect(radio*0.3, 0, radio*0.6, radio*0.7);
+    // Torso con hombros anchos, cintura compacta y placas de equipo.
+    fill(lerpColor(cuerpo, color(0), 0.35));
+    beginShape();
+    vertex(-8, -5);
+    vertex(-5, -8);
+    vertex(3, -8);
+    vertex(8, -4.5);
+    vertex(8, 4.5);
+    vertex(3, 8);
+    vertex(-5, 8);
+    vertex(-8, 5);
+    endShape(CLOSE);
 
-    // La mano principal sigue la misma pose que el mango del arma.
-    if (armaCuerpo != null) armaCuerpo.mostrarBrazoPrincipal(this, cuerpo);
+    fill(cuerpo);
+    beginShape();
+    vertex(-6, -4.5);
+    vertex(-3.5, -6.5);
+    vertex(3, -6.5);
+    vertex(6.2, -3.5);
+    vertex(6.2, 3.5);
+    vertex(3, 6.5);
+    vertex(-3.5, 6.5);
+    vertex(-6, 4.5);
+    endShape(CLOSE);
+
+    fill(lerpColor(cuerpo, color(255), 0.23));
+    quad(-2, -5, 4, -3.5, 4, 3.5, -2, 5);
+    fill(90, 70, 45);
+    rect(-3.5, 0, 3.5, 7);
+    fill(145, 113, 75);
+    rect(-1.5, 0, 1.3, 5);
+
+    // Cabeza y cuello en el extremo frontal del torso.
+    fill(91, 66, 54);
+    rect(5.2, 0, 4.5, 5.5);
+    fill(224, 183, 148);
+    ellipse(7.1, 0, 8.2, 8.8);
+    fill(54, 43, 37);
+    rect(8.2, 0, 3.2, 7.2);
+    fill(244, 208, 171);
+    rect(9.1, -1.4, 1.2, 1.4);
+    rect(9.1, 1.4, 1.2, 1.4);
+
+    // Hombreras rectangulares que conectan visualmente brazos y torso.
+    fill(lerpColor(cuerpo, color(255), 0.16));
+    rect(2, -7.1, 6, 4.2);
+    rect(2, 7.1, 6, 4.2);
+    fill(lerpColor(cuerpo, color(0), 0.28));
+    rect(2, -7.1, 2.0, 3.0);
+    rect(2, 7.1, 2.0, 3.0);
+
+    if (armaCuerpo != null) {
+      armaCuerpo.mostrarBrazoPrincipal(this, cuerpo);
+    } else {
+      dibujarBrazoRectangular(new PVector(2, 6), new PVector(9, 10),
+        new PVector(18, 6), cuerpo, false);
+    }
+
     arma.mostrar(this);
     popMatrix();
   }
