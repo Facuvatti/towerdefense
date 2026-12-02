@@ -27,19 +27,19 @@ void crearCatalogo() {
   // Arma inicial: cuchillo corto con una estocada recta.
   catalogo.add(new ArmaCuerpoACuerpo(
     "Cuchillo", 0, 78, 850, 94, 0,
-    ArmaCuerpoACuerpo.LINEAL, 190, color(220, 225, 215)
+    ArmaCuerpoACuerpo.LINEAL, 300, color(220, 225, 215)
   ));
 
   // Alternativa cuerpo a cuerpo: golpe corto en un cono hacia el cursor.
   catalogo.add(new ArmaCuerpoACuerpo(
     "Golpe", 0, 18, 450, 48, PI / 3.0,
-    ArmaCuerpoACuerpo.CONO, 190, color(190, 165, 115)
+    ArmaCuerpoACuerpo.CONO, 270, color(190, 165, 115)
   ));
 
   // Comprables: la espada barre todo el circulo.
   catalogo.add(new ArmaCuerpoACuerpo(
     "Espada", 300, 28, 650, 55, TWO_PI,
-    ArmaCuerpoACuerpo.CIRCULAR, 230, color(205, 215, 225)
+    ArmaCuerpoACuerpo.CIRCULAR, 420, color(205, 215, 225)
   ));
 
   // Armas de fuego.
