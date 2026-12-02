@@ -333,7 +333,7 @@ void dibujarHUD() {
     madera < COSTO_BARRERA_MADERA ? color(255, 125, 105) : color(255, 240, 205), RIGHT);
   barra(mx + 14, 43, maderaW - 28, 12, madera / MADERA_MAXIMA, color(190, 135, 75));
 
-  float recursosX = max(x + 8, mx - 330);
+  float recursosX = max(x + 190, mx - 330);
   float recursosW = max(0, mx - recursosX - 10);
   if (recursosW >= 210) {
     float cardW = (recursosW - 12) / 2.0;
@@ -345,6 +345,10 @@ void dibujarHUD() {
     panelUI(matX, 10, cardW, 54);
     texto("MATERIALES", matX + 10, 22, 12, color(175, 195, 205), LEFT);
     texto(str(materiales), matX + 10, 47, 19, color(175, 220, 255), LEFT);
+  } else if (recursosW > 80) {
+    panelUI(recursosX, 10, recursosW, 54);
+    texto("$" + monedas + "   |   MAT " + materiales, recursosX + 10, 39, 15,
+      color(190, 230, 195), LEFT);
   }
 
   panelUI(x + 8, 10, 170, 54);
