@@ -242,10 +242,10 @@ La munición y la cura solo se recogen si al jugador le faltan, y salen con más
 Barrera formada por bloques cuadrados que se ajustan a la misma grilla de navegación de los zombies. Cada bloque ocupa exactamente una celda de `CELDA = 8` píxeles.
 
 - **Madera:** cada bloque cuesta 8 unidades. Se empieza con 300 y se compra más en la tienda (+150 por $40).
-- **Construcción:** mantené el click izquierdo o arrastrá el mouse para colocar bloques en distintas celdas. Solo puede existir una barrera por celda; se pueden colocar bloques contiguos para formar muros.
+- **Construcción y desmontaje:** mantené o arrastrá el click izquierdo para colocar bloques en distintas celdas. Con click derecho sobre un bloque lo desmontás y recuperás la mitad de su costo (4 de las 8 unidades de madera). Solo puede existir una barrera por celda; se pueden colocar bloques contiguos para formar muros.
 - **Grilla:** aparece únicamente en el modo de barrera. La vista previa marca la celda elegida y muestra el costo y la madera disponible.
 - **Ubicación:** no se pueden colocar bloques sobre la torre, las torretas, el jugador ni fuera del mapa.
-- **Zombies:** todos usan una única grilla compartida de celdas bloqueadas de 8×8. Al colocar o destruir una barrera se modifica solamente la celda correspondiente, sin reconstruir la grilla completa. Cada zombie selecciona en cada actualización el objetivo más cercano y calcula su recorrido individual sobre esa misma grilla. El tamaño del zombie determina el espacio libre que necesita para atravesar una celda. Si una barrera bloquea su recorrido, la rompe con daño proporcional a su radio o la salta si tiene ese atributo.
+- **Zombies:** todos usan una única grilla compartida de celdas bloqueadas de 8×8. Al colocar o destruir una barrera se modifica solamente la celda correspondiente, sin reconstruir la grilla completa. Durante el modo de edición no se publica una nueva revisión del mapa de navegación; al salir del modo se publica una sola revisión para que los zombies actualicen sus recorridos una vez, en lugar de hacerlo por cada bloque. El tamaño del zombie determina el espacio libre que necesita para atravesar una celda. Si una barrera bloquea su recorrido, la rompe con daño proporcional a su radio o la salta si tiene ese atributo.
 - **Volador:** es otro atributo opcional. Los voladores atraviesan las barreras por el camino directo, sin dañarlas y sin perder tiempo.
 - **Persistencia:** los atributos de salto y vuelo se guardan tanto en la creación personalizada como en el estado de las partidas.
 
@@ -255,6 +255,7 @@ Barrera formada por bloques cuadrados que se ajustan a la misma grilla de navega
 - `distancia(p)`: calcula la distancia desde un punto hasta el borde del bloque.
 - `empujar(e)`: resuelve la colisión círculo-cuadrado.
 - `construirBarrera()`: coloca un bloque por cada celda nueva visitada mientras se mantiene el click izquierdo.
+- `desmontarBarreraEnCursor()`: elimina el bloque bajo el cursor con click derecho y devuelve la mitad de su costo en madera.
 - `motivoInvalido(columna, fila)`: indica por qué no se puede ocupar una celda.
 - `hayBarreraEnCelda(columna, fila)`: evita duplicados.
 
