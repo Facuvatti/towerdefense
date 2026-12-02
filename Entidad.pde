@@ -29,6 +29,19 @@ abstract class Entidad {
   }
 
   void herir(int d) { vida -= d; flash = 6; }
+
+  // La entidad receptora aplica el impacto generado por el arma.
+  // El vector de impulso llega resuelto desde el punto de contacto del arma.
+  void recibirImpactoArma(ImpactoArma impacto) {
+    if (impacto == null) return;
+    if (impacto.dano > 0) herir(impacto.dano);
+    aplicarImpulso(impacto.impulso);
+  }
+
+  void aplicarImpulso(PVector impulso) {
+    if (impulso != null) vel.add(impulso);
+  }
+
   boolean murio() { return vida <= 0; }
   boolean puedeAtacar() { return millis() - ultimoAtaque >= cooldown; }
 
