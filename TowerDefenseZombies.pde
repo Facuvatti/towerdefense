@@ -427,7 +427,7 @@ void dibujarPanelControles() {
 
   String teclaBarrera = str(Character.toUpperCase(jugador.controles.get("barrera")));
   controlUI(pad + col * 4, y + 17, "BARRERAS", teclaBarrera,
-    modoBarrera ? "Modo activo" : "Activar construccion");
+    modoBarrera ? "Izq construir / der quitar" : "Activar construccion");
 
   String teclaTorre = str(Character.toUpperCase(jugador.controles.get("torre")));
   String teclaTienda = str(Character.toUpperCase(jugador.controles.get("tienda")));
@@ -689,6 +689,10 @@ void mousePressed() {
     return;
   }
   if(estado==TIENDA) { if(mouseButton==LEFT) { tienda.click(); baseDatos.guardarPartida(false); } return; }
+  if(estado==JUEGO && modoBarrera && mouseButton==RIGHT) {
+    desmontarBarreraEnCursor();
+    return;
+  }
   if(estado==JUEGO && !modoBarrera && mouseButton==RIGHT) {
     String error = motivoTorreta(mouseX, mouseY);
     mostrarAnimacionTorreta(mouseX, mouseY, error);
@@ -792,7 +796,11 @@ void keyPressed() {
     jugador.equipar(k-'1');
     if(estado==TIENDA) baseDatos.guardarPartida(false);
   }
-  if(estado==JUEGO && k==jugador.controles.get("barrera") && nueva) { modoBarrera=!modoBarrera; ultimaColumnaBarrera=-1; ultimaFilaBarrera=-1; }
+  if(estado==JUEGO && k==jugador.controles.get("barrera") && nueva) {
+    modoBarrera=!modoBarrera;
+    ultimaColumnaBarrera=-1; ultimaFilaBarrera=-1;
+    if (!modoBarrera) finalizarEdicionBarrera();
+  }
   teclas.put(k,true);
 }
 void keyReleased() { if (key != CODED) teclas.put(Character.toLowerCase(key), false); }
