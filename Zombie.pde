@@ -56,8 +56,14 @@ class Zombie extends Entidad {
     ultimoEfectoEspecialMs = millis();
   }
 
+  // Solo los cuatro arquetipos originales pueden absorber orbes.
+  // Los seis tipos especiales nuevos y los zombies personalizados quedan excluidos.
+  boolean puedeAbsorberOrbe() {
+    return definicion == null && tipo >= 0 && tipo <= JEFE;
+  }
+
   void potenciar() {
-    if (potenciado) return;
+    if (potenciado || !puedeAbsorberOrbe()) return;
     potenciado = true;
     vidaMax = round(vidaMax * 1.30);
     vida = min(vidaMax, vida + round(vidaMax * 0.30));
@@ -93,7 +99,7 @@ class Zombie extends Entidad {
 
     // Un orbe solo compite con los objetivos normales si esta mas cerca
     // y existe un trayecto directo libre de barreras.
-    if (!potenciado) {
+    if (puedeAbsorberOrbe() && !potenciado) {
       for (OrbeVioleta orbe : orbes) {
         if (orbe.aterrizoEn < 0 || orbe.murio()) continue;
         float distancia = PVector.dist(pos, orbe.pos);
@@ -277,25 +283,70 @@ class Zombie extends Entidad {
     translate(0, -elevacion);
     rotate(angulo);
     if (potenciado) {
-      noFill(); stroke(195, 95, 255, 190 + sin(frameCount * 0.12) * 55);
-      strokeWeight(2.5); ellipse(0, 0, s * 2.65, s * 2.65); noStroke();
+      // Aura intensa de tres capas con pulsos y motas orbitales.
+      float pulsoAura = 1 + sin(frameCount * 0.18 + fase) * 0.12;
+      noStroke();
+      fill(155, 35, 255, 30);
+      ellipse(0, 0, s * 5.4 * pulsoAura, s * 5.4 * pulsoAura);
+      fill(190, 65, 255, 38);
+      ellipse(0, 0, s * 3.9 * pulsoAura, s * 3.9 * pulsoAura);
+      noFill();
+      stroke(220, 145, 255, 230);
+      strokeWeight(3.2);
+      ellipse(0, 0, s * 3.15 * pulsoAura, s * 3.15 * pulsoAura);
+      stroke(155, 55, 255, 205);
+      strokeWeight(2);
+      ellipse(0, 0, s * 4.35 * (2 - pulsoAura), s * 4.35 * (2 - pulsoAura));
+      for (int i = 0; i < 6; i++) {
+        float anguloOrbita = frameCount * 0.055 + fase + TWO_PI * i / 6.0;
+        float orbita = s * (1.85 + 0.18 * sin(frameCount * 0.12 + i));
+        fill(235, 185, 255, 225);
+        noStroke();
+        ellipse(cos(anguloOrbita) * orbita, sin(anguloOrbita) * orbita,
+          max(2, s * 0.20), max(2, s * 0.20));
+      }
+      noStroke();
     }
     if (definicion != null) {
       fill(lerpColor(cuerpo, color(0), 0.35));
       ellipse(0, 0, s*2.0, s*2.0);
-      fill(flash > 0 ? color(255) : cuerpo);
+      color colorPersonalizado = flash > 0 ? color(255) : cuerpo;
+      if (potenciado) colorPersonalizado = lerpColor(colorPersonalizado, color(175, 65, 255), 0.72);
+      fill(colorPersonalizado);
       ellipse(0, 0, s*1.65, s*1.65);
+      if (potenciado) {
+        noFill(); stroke(235, 185, 255, 245); strokeWeight(max(1.5, s * 0.12));
+        ellipse(0, 0, s * 1.9, s * 1.9);
+        noStroke(); fill(255, 220, 255);
+        ellipse(s*0.35, -s*0.2, max(3, s*0.22), max(3, s*0.22));
+        ellipse(s*0.35, s*0.2, max(3, s*0.22), max(3, s*0.22));
+        fill(120, 20, 220, 220);
+        triangle(-s*0.45, -s*0.65, -s*0.9, -s*1.1, -s*0.15, -s*0.9);
+        triangle(-s*0.45, s*0.65, -s*0.9, s*1.1, -s*0.15, s*0.9);
+      }
       dibujarTrazos(definicion.getJSONArray("trazos"), -s, -s, s*2, s*2,
         definicion.getInt("tinte", color(130,205,115)));
       fill(225,40,40); ellipse(s*0.35,-s*0.2,3,3); ellipse(s*0.35,s*0.2,3,3);
       popMatrix(); barraVida(); return;
     }
     color c = flash > 0 ? color(255) : cuerpo;
+    if (potenciado) c = lerpColor(c, color(175, 55, 255), 0.72);
     fill(lerpColor(c, color(0), 0.35));
     rect(s*0.9, -s*0.7 + bob, s*1.1, s*0.5); rect(s*0.9, s*0.7 - bob, s*1.1, s*0.5);
     fill(c); rect(0, 0, s*1.6, s*1.9);
-    fill(lerpColor(c, color(255), 0.15)); rect(s*0.3, 0, s*1.1, s*1.1);
-    fill(225, 40, 40); rect(s*0.7, -s*0.28, 2, 2); rect(s*0.7, s*0.28, 2, 2);
+    fill(lerpColor(c, color(255), potenciado ? 0.48 : 0.15)); rect(s*0.3, 0, s*1.1, s*1.1);
+    if (potenciado) {
+      // Placas violetas y crestas para que el cambio se note incluso sin mirar el aura.
+      fill(220, 155, 255); rect(-s*0.15, -s*0.58, s*0.55, s*0.22);
+      rect(-s*0.15, s*0.58, s*0.55, s*0.22);
+      fill(115, 25, 205); triangle(-s*0.45, -s*0.55, -s*1.0, -s*1.05, -s*0.05, -s*0.85);
+      triangle(-s*0.45, s*0.55, -s*1.0, s*1.05, -s*0.05, s*0.85);
+      fill(255, 225, 255);
+      rect(s*0.7, -s*0.28, max(3, s*0.22), max(3, s*0.22));
+      rect(s*0.7, s*0.28, max(3, s*0.22), max(3, s*0.22));
+    } else {
+      fill(225, 40, 40); rect(s*0.7, -s*0.28, 2, 2); rect(s*0.7, s*0.28, 2, 2);
+    }
     if (tipo == JEFE || tipo == DEMOLEDOR) {
       fill(225, 205, 170); rect(s*0.2, -s*0.75, s*0.7, s*0.22); rect(s*0.2, s*0.75, s*0.7, s*0.22);
     }
