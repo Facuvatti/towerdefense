@@ -261,15 +261,9 @@ void previsualizarTorre() {
   fill(ok ? color(120, 255, 140, alfa) : color(255, 80, 80, alfa));
   rect(x, y, 30 * escala, 30 * escala);
 
-  // Precio y saldo visibles tanto al previsualizar como al intentar una colocación inválida.
-  float etiquetaX = constrain(x, 112, width - 112);
-  float etiquetaY = constrain(y + 42, 70, height - 138);
-  rectMode(CENTER); noStroke(); fill(0, 210);
-  rect(etiquetaX, etiquetaY, 214, 27, 6);
-  texto("TORRETA  $" + COSTO_TORRE + "   |   SALDO $" + monedas,
-        etiquetaX, etiquetaY, 12, ok ? color(170, 255, 180) : color(255, 150, 140), CENTER);
+  // El costo y los recursos ya están en el HUD; solo se conserva el aviso de ubicación inválida.
   if (!ok && err.length() > 0)
-    texto(err, x, y - 28, 12, color(255, 150, 130, alfa), CENTER);
+    texto(err, x, y - 28, 15, color(255, 150, 130, alfa), CENTER);
 
   if (animando) vistaTorreT--;
 }
@@ -386,6 +380,7 @@ void dibujarHUD() {
 }
 
 void panelUI(float x, float y, float w, float h) {
+  rectMode(CORNER);
   noStroke();
   fill(22, 31, 37, 245);
   rect(x, y, w, h, 8);
