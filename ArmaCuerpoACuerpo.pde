@@ -315,7 +315,8 @@ class ArmaCuerpoACuerpo extends Arma {
     } else {
       float rotacion = rotacionActual(jugador, ahora);
       float avance = avanceActual(jugador, ahora);
-      mano = new PVector(jugador.radio + 11 + avance, 0);
+      // El guante abraza el centro de la empunadura, no su extremo exterior.
+      mano = new PVector(jugador.radio + 6 + avance, 0);
       mano.rotate(rotacion);
 
       PVector direccion = PVector.sub(mano, hombro);
