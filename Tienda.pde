@@ -51,7 +51,7 @@ class ItemTienda {
 
   boolean disponible() {   // tiene sentido comprarlo ahora
     if (tipo == T_ARMA) return jugador.arma != arma;
-    if (tipo == T_MUNICION) return jugador.municion < jugador.municionMax;
+    if (tipo == T_MUNICION) return jugador.tieneArmaDeFuego() && jugador.municion < jugador.municionMax;
     if (tipo == T_CURA) return jugador.vida < jugador.vidaMax;
     if (tipo == T_REPARAR) return torre.vida < torre.vidaMax;
     if (tipo == T_MADERA) return madera < MADERA_MAXIMA;
@@ -99,7 +99,7 @@ class Tienda {
 
   Tienda() {
     for (int i = 1; i < catalogo.size(); i++) items.add(new ItemTienda(T_ARMA, catalogo.get(i)));
-    items.add(new ItemTienda(T_ARMA, catalogo.get(0)));   // para volver a la pistola
+    items.add(new ItemTienda(T_ARMA, catalogo.get(0)));   // para volver al arma cuerpo a cuerpo inicial
     items.add(new ItemTienda(T_MUNICION, null));
     items.add(new ItemTienda(T_CURA, null));
     items.add(new ItemTienda(T_REPARAR, null));
