@@ -160,30 +160,14 @@ class ArmaCuerpoACuerpo extends Arma {
     return 31;
   }
 
-  // Dibuja una silueta completa, no una linea terminada en una punta triangular.
-  // El golpe usa un baston; las otras dos armas tienen empunadura, guarda y hoja.
+  // Dibuja la silueta de la hoja; el ataque CONO usa puños y no dibuja un arma.
   void dibujarFormaArma(float largo, float alfa) {
     if (tipoAtaque == CONO) return;
     pushStyle();
     strokeCap(ROUND);
     strokeJoin(ROUND);
 
-    if (tipoAtaque == CONO) {
-      stroke(65, 45, 28, alfa);
-      strokeWeight(7);
-      line(-10, 0, largo, 0);
-      stroke(170, 125, 76, alfa);
-      strokeWeight(2);
-      line(-8, -1.2, largo - 2, -1.2);
-      stroke(90, 58, 34, alfa);
-      strokeWeight(1.5);
-      line(-5, 1.5, largo - 3, 1.5);
-      noStroke();
-      fill(75, 52, 34, alfa);
-      ellipse(-10, 0, 8, 8);
-      fill(190, 150, 95, alfa);
-      ellipse(largo - 2, 0, 5, 5);
-    } else {
+    {
       // Mango oscuro con una franja de cuero y remate metalico.
       stroke(65, 43, 29, alfa);
       strokeWeight(6);
