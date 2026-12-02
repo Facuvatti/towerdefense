@@ -244,10 +244,10 @@ class ArmaCuerpoACuerpo extends Arma {
   }
 
   float rotacionActual(Jugador jugador, int ahora) {
-    if (!animacionActiva(ahora)) return 0;
-    float progreso = progresoActual(ahora);
     float base = desfaseActual(jugador, ahora);
+    if (!animacionActiva(ahora)) return base;
 
+    float progreso = progresoActual(ahora);
     if (tipoAtaque == CIRCULAR) return base + progreso * TWO_PI;
     // En el golpe no hay arma separada: el movimiento vive en ambos puños.
     return base;
