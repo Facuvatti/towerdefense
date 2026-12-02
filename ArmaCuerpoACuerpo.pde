@@ -225,7 +225,9 @@ class ArmaCuerpoACuerpo extends Arma {
   }
 
   float desfaseActual(Jugador jugador, int ahora) {
-    float diferencia = anguloAtaque - jugador.anguloCuerpo;
+    // Fuera de un ataque sigue el cursor; durante el ataque conserva el angulo inicial.
+    float objetivo = animacionActiva(ahora) ? anguloAtaque : jugador.angulo;
+    float diferencia = objetivo - jugador.anguloCuerpo;
     if (animacionActiva(ahora)) diferencia -= rotacionCuerpoActual(jugador, ahora);
     return atan2(sin(diferencia), cos(diferencia));
   }
