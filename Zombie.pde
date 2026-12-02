@@ -19,6 +19,15 @@ class Zombie extends Entidad {
   boolean volador = false;
   boolean potenciado = false;
   boolean objetivoEsOrbe = false;
+
+  // Retroceso independiente del steering: el golpe desplaza el cuerpo sin girar
+  // la velocidad de persecucion del zombie hacia una nueva direccion.
+  PVector empujeArma = new PVector();
+  int finAturdimientoArmaMs = -1;
+  final float FRENO_EMPUJE_ARMA = 0.78;
+  final float EMPUJE_ARMA_MAXIMO = 8.5;
+  final int DURACION_REACCION_ARMA_MS = 165;
+
   int inicioSaltoMs = -1, finSaltoMs = -1, duracionSaltoActualMs = TIEMPO_SALTO_BARRERA;
   CaminoZombie camino = new CaminoZombie();
   Entidad objetivoRuta = null;
@@ -44,6 +53,19 @@ class Zombie extends Entidad {
     cuerpo = def.getInt("tinte", color(130,205,115));
     puedeSaltar = def.getBoolean("puedeSaltar", false);
     volador = def.getBoolean("volador", false);
+  }
+
+  // Recibe el impulso calculado por el arma y lo mantiene separado de la IA.
+  void aplicarImpulso(PVector impulso) {
+    if (impulso == null || impulso.magSq() < 0.0001) return;
+
+    // Los enemigos grandes resisten mas, pero siempre muestran una reaccion visible.
+    float resistencia = constrain(12.0 / max(1, radio), 0.58, 1.25);
+    empujeArma.add(PVector.mult(impulso, resistencia));
+    empujeArma.limit(EMPUJE_ARMA_MAXIMO);
+    finAturdimientoArmaMs = max(
+      finAturdimientoArmaMs, millis() + DURACION_REACCION_ARMA_MS
+    );
   }
 
   void potenciar() {
@@ -167,28 +189,42 @@ class Zombie extends Entidad {
       else deseo = directo.copy();
     }
 
-    // Steering: corrige la velocidad actual hacia el objetivo, no agrega
-    // aceleracion ciega que hace que los zombies se pasen de largo al girar.
-    PVector velocidadDeseada = PVector.mult(deseo, velMax);
-    PVector persecucion = PVector.sub(velocidadDeseada, vel);
-    persecucion.limit(acel);
-    acc.add(persecucion);
+    boolean reaccionandoAlGolpe = millis() < finAturdimientoArmaMs;
 
-    // La separacion evita que se amontonen, pero nunca puede dominar la persecucion.
-    PVector separacion = new PVector();
-    for (Zombie o : zombies) if (o != this) {
-      PVector e = PVector.sub(pos, o.pos);
-      float m = e.mag();
-      float distanciaMinima = radio + o.radio;
-      if (m > 0 && m < distanciaMinima) {
-        float solape = (distanciaMinima - m) / distanciaMinima;
-        separacion.add(e.mult(solape));
+    if (!reaccionandoAlGolpe) {
+      // Steering vuelve a tomar el control cuando termina la reaccion al impacto.
+      PVector velocidadDeseada = PVector.mult(deseo, velMax);
+      PVector persecucion = PVector.sub(velocidadDeseada, vel);
+      persecucion.limit(acel);
+      acc.add(persecucion);
+
+      // La separacion evita que se amontonen, pero nunca domina la persecucion.
+      PVector separacion = new PVector();
+      for (Zombie o : zombies) if (o != this) {
+        PVector e = PVector.sub(pos, o.pos);
+        float m = e.mag();
+        float distanciaMinima = radio + o.radio;
+        if (m > 0 && m < distanciaMinima) {
+          float solape = (distanciaMinima - m) / distanciaMinima;
+          separacion.add(e.mult(solape));
+        }
       }
+      separacion.limit(acel * 0.35);
+      acc.add(separacion);
+      super.actualizar();
+    } else {
+      // La IA no corrige la trayectoria mientras el cuerpo recibe el empujon.
+      acc.mult(0);
+      if (flash > 0) flash--;
     }
-    separacion.limit(acel * 0.35);
-    acc.add(separacion);
 
-    super.actualizar();
+    // Desplazamiento externo desacoplado de vel: mantiene el rumbo de la IA intacto.
+    if (empujeArma.magSq() > 0.01) {
+      pos.add(empujeArma);
+      empujeArma.mult(FRENO_EMPUJE_ARMA);
+      if (empujeArma.magSq() < 0.025) empujeArma.mult(0);
+    }
+
     if (vel.magSq() > 0.04) angulo = vel.heading();
 
     // Las barreras nuevas no fuerzan un cambio periodico de ruta:
