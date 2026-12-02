@@ -264,11 +264,24 @@ class ArmaCuerpoACuerpo extends Arma {
     float largo = largoVisual();
 
     if (animando && tipoAtaque == CIRCULAR) {
-      // Barrido continuo y uniforme: el arma recorre los 360 grados completos.
-      rotacion += -PI + progreso * TWO_PI;
+      // Empieza en guardia, completa los 360 grados y vuelve al mismo angulo.
+      rotacion += progreso * TWO_PI;
     } else if (animando && tipoAtaque == CONO) {
-      // El baston atraviesa todo el arco del golpe, de extremo a extremo.
-      rotacion += lerp(-apertura * 0.5, apertura * 0.5, progreso);
+      // Preparacion, barrido completo y recuperacion hasta la posicion de guardia.
+      float medioArco = apertura * 0.5;
+      if (progreso < 0.18) {
+        float fase = progreso / 0.18;
+        float suave = fase * fase * (3 - 2 * fase);
+        rotacion -= medioArco * suave;
+      } else if (progreso < 0.82) {
+        float fase = (progreso - 0.18) / 0.64;
+        float suave = fase * fase * (3 - 2 * fase);
+        rotacion += lerp(-medioArco, medioArco, suave);
+      } else {
+        float fase = (progreso - 0.82) / 0.18;
+        float suave = fase * fase * (3 - 2 * fase);
+        rotacion += lerp(medioArco, 0, suave);
+      }
     } else if (animando && tipoAtaque == LINEAL) {
       // La estocada recorre todo el alcance visual y luego vuelve a guardia.
       float distancia = max(0, alcance - (jugador.radio + 11 + largo - 1));
