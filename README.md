@@ -41,7 +41,7 @@ Si la destruyen todavia tenes chance, pero es más dificil sobrevivir.
 El usuario mueve al personaje con las teclas `W` `A` `S` `D`, por defecto. Pero puede cambiar los controles.
 El cursor apunta el arma. Con click izquierdo el jugador ataca con el arma equipada: las armas de fuego disparan proyectiles y las cuerpo a cuerpo aplican su zona de impacto hacia el cursor.
 Con `E` (configurable) el jugador se sube o se baja de la torre central, estando cerca de ella. Hay un cooldown entre subir y bajar.
-Con `B` (configurable) entra o sale del modo construcción: arrastrando el click izquierdo dibuja barreras en vez de disparar.
+Con `B` (configurable) entra o sale del modo construcción: arrastrando el click izquierdo dibuja barreras en vez de atacar.
 Con `ESPACIO` (configurable) salta las barreras durante un breve tiempo sin reducir la velocidad del jugador.
 Con `T` (configurable) activa o desactiva la vista permanente del alcance y la posición de la torreta sobre el cursor. Al hacer click derecho, esa previsualización también aparece brevemente con una animación; si la posición no es válida, muestra el motivo.
 Estando arriba de la torre, con `Q` (configurable) abre la tienda. Con las teclas `1` a `9` cambia entre las armas compradas.
@@ -183,7 +183,7 @@ Hereda todos los atributos de `Entidad`.
 - `direccion_movimiento()`: devuelve un `PVector` con la direccion de movimiento segun las teclas presionadas.
 - `mover()`: actualiza la posicion segun la direccion de movimiento y la velocidad.
 - `mostrar_arma()`: dibuja el arma apuntando hacia el mouse y guarda su posicion en el atributo `arma`.
-- `disparar()`: crea una bala hacia la posicion del mouse respetando el cooldown de disparo.
+- `atacar()`: delega el ataque en el arma equipada y respeta su cooldown; cada subclase implementa su comportamiento.
 - `actualizar()`: sobreescribe el ciclo para dibujar el arma antes de actualizar la entidad.
 
 #### Atributos
