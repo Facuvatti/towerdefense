@@ -269,23 +269,25 @@ class Jugador extends Entidad {
     if (direccionMano.magSq() < 0.001) direccionMano.set(1, 0);
     direccionMano.normalize();
 
-    dibujarSegmentoRectangular(hombro, codo, 7.2,
+    // Mangas y antebrazos mas finos para que la empunadura no se pierda.
+    dibujarSegmentoRectangular(hombro, codo, 5.6,
       lerpColor(colorManga, color(0), 0.42));
-    dibujarSegmentoRectangular(hombro, codo, 5.4, colorManga);
+    dibujarSegmentoRectangular(hombro, codo, 4.0, colorManga);
 
-    dibujarSegmentoRectangular(codo, mano, 6.2,
+    dibujarSegmentoRectangular(codo, mano, 4.9,
       color(70, 55, 48));
-    dibujarSegmentoRectangular(codo, mano, 4.5,
+    dibujarSegmentoRectangular(codo, mano, 3.5,
       guante ? color(91, 69, 54) : color(204, 158, 124));
 
-    PVector inicioGuante = PVector.sub(mano, PVector.mult(direccionMano, 3.2));
-    PVector finGuante = PVector.add(mano, PVector.mult(direccionMano, 2.4));
-    dibujarSegmentoRectangular(inicioGuante, finGuante, 6.1,
+    // El guante es compacto y queda justo debajo del mango del arma.
+    PVector inicioGuante = PVector.sub(mano, PVector.mult(direccionMano, 2.4));
+    PVector finGuante = PVector.add(mano, PVector.mult(direccionMano, 1.8));
+    dibujarSegmentoRectangular(inicioGuante, finGuante, 4.6,
       guante ? color(46, 48, 58) : color(207, 164, 132));
     dibujarSegmentoRectangular(
-      PVector.add(inicioGuante, new PVector(0, -0.7)),
-      PVector.add(finGuante, new PVector(0, -0.7)),
-      1.0, guante ? color(112, 103, 88) : color(238, 199, 164)
+      PVector.add(inicioGuante, new PVector(0, -0.5)),
+      PVector.add(finGuante, new PVector(0, -0.5)),
+      0.7, guante ? color(112, 103, 88) : color(238, 199, 164)
     );
   }
 
@@ -430,16 +432,20 @@ class Jugador extends Entidad {
     fill(145, 113, 75);
     rect(-1.5, 0, 1.3, 5);
 
-    // Cabeza y cuello en el extremo frontal del torso.
-    fill(91, 66, 54);
-    rect(5.2, 0, 4.5, 5.5);
+    // Cabeza centrada sobre el torso: cuello corto, capucha y visor simple.
+    // Se elimina el par de ojos que se confundia con detalles sueltos.
+    fill(58, 45, 39);
+    rect(0.5, 0, 5.2, 5.8);
+    fill(42, 46, 55);
+    ellipse(0.5, 0, 11.2, 11.8);
     fill(224, 183, 148);
-    ellipse(7.1, 0, 8.2, 8.8);
-    fill(54, 43, 37);
-    rect(8.2, 0, 3.2, 7.2);
-    fill(244, 208, 171);
-    rect(9.1, -1.4, 1.2, 1.4);
-    rect(9.1, 1.4, 1.2, 1.4);
+    ellipse(0.5, 0, 9.1, 9.8);
+    fill(75, 58, 48);
+    arc(0.5, 0, 9.2, 9.8, -HALF_PI, HALF_PI);
+    fill(47, 52, 62);
+    rect(3.5, 0, 2.0, 5.8);
+    fill(150, 165, 176);
+    rect(2.7, 0, 0.8, 4.4);
 
     // Hombreras rectangulares que conectan visualmente brazos y torso.
     fill(lerpColor(cuerpo, color(255), 0.16));
@@ -450,6 +456,7 @@ class Jugador extends Entidad {
     rect(2, 7.1, 2.0, 3.0);
 
     if (armaCuerpo != null) {
+      // La mano y el brazo quedan debajo del arma; el arma se dibuja al final.
       armaCuerpo.mostrarBrazoPrincipal(this, cuerpo);
     } else {
       dibujarBrazoRectangular(new PVector(2, 6), new PVector(9, 10),
