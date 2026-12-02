@@ -1,14 +1,12 @@
-// Cada muestra guarda el origen y la orientacion del arma en el mundo.
-// Asi los rastros quedan atras aunque el jugador siga moviendose.
+// Cada muestra registra los dos extremos del filo en coordenadas del mundo.
+// Al unir muestras consecutivas se forma una cinta continua, no copias del arma.
 class MuestraTrayectoria {
-  PVector origen;
-  float angulo, escala;
+  PVector base, punta;
   int tiempo;
 
-  MuestraTrayectoria(PVector origen, float angulo, float escala, int tiempo) {
-    this.origen = origen.copy();
-    this.angulo = angulo;
-    this.escala = escala;
+  MuestraTrayectoria(PVector base, PVector punta, int tiempo) {
+    this.base = base.copy();
+    this.punta = punta.copy();
     this.tiempo = tiempo;
   }
 }
@@ -18,13 +16,13 @@ class ArmaCuerpoACuerpo extends Arma {
   static final int CONO = 0;
   static final int CIRCULAR = 1;
   static final int LINEAL = 2;
-  static final int INTERVALO_MUESTRA_MS = 9;
-  static final int COLA_TRAZADO_MS = 220;
+  static final float DISTANCIA_MUESTRA = 3.5;
+  static final int VIDA_TRAZADO_MS = 155;
+  static final int BANDAS_TRAZADO = 6;
 
   float alcance, apertura;
   int tipoAtaque, duracionAnimacion;
   int inicioAnimacionMs = -1;
-  int ultimaMuestraMs = -1;
   float anguloAtaque = 0;
   ArrayList<MuestraTrayectoria> trayectoria = new ArrayList<MuestraTrayectoria>();
 
@@ -41,7 +39,6 @@ class ArmaCuerpoACuerpo extends Arma {
   void atacar(Jugador jugador) {
     anguloAtaque = jugador.angulo;
     inicioAnimacionMs = millis();
-    ultimaMuestraMs = -1;
     trayectoria.clear();
 
     PVector direccion = jugador.apuntado.copy();
@@ -168,80 +165,141 @@ class ArmaCuerpoACuerpo extends Arma {
     popStyle();
   }
 
-  void actualizarTrayectoria(PVector origen, float angulo, float escala,
-                             boolean animando, int ahora) {
-    if (animando &&
-        (ultimaMuestraMs < 0 || ahora - ultimaMuestraMs >= INTERVALO_MUESTRA_MS)) {
-      trayectoria.add(new MuestraTrayectoria(origen, angulo, escala, ahora));
-      ultimaMuestraMs = ahora;
-    }
-
-    int vida = duracionAnimacion + COLA_TRAZADO_MS;
-    while (trayectoria.size() > 0 &&
-           ahora - trayectoria.get(0).tiempo > vida) {
-      trayectoria.remove(0);
-    }
-    while (trayectoria.size() > 44) trayectoria.remove(0);
+  PVector interpolar(PVector a, PVector b, float t) {
+    return new PVector(lerp(a.x, b.x, t), lerp(a.y, b.y, t));
   }
 
-  // La estela se compone de siluetas muy tenues y una cinta luminosa sobre el recorrido.
-  // No dibuja puntas sueltas ni triangulos que puedan confundirse con flechas.
-  void dibujarTrayectoria(Jugador jugador, int ahora, float largo) {
-    if (trayectoria.size() == 0) return;
+  // Inserta puntos intermedios segun la distancia recorrida por el filo.
+  // Esto evita quiebres cuando el arma gira rapido entre dos frames.
+  void actualizarTrayectoria(PVector base, PVector punta, boolean animando, int ahora) {
+    if (animando) {
+      if (trayectoria.size() == 0) {
+        trayectoria.add(new MuestraTrayectoria(base, punta, ahora));
+      } else {
+        MuestraTrayectoria anterior = trayectoria.get(trayectoria.size() - 1);
+        float recorrido = max(
+          PVector.dist(anterior.base, base),
+          PVector.dist(anterior.punta, punta)
+        );
+
+        if (recorrido >= 1.2) {
+          int pasos = max(1, ceil(recorrido / DISTANCIA_MUESTRA));
+          for (int i = 1; i <= pasos; i++) {
+            float t = i / (float) pasos;
+            PVector baseIntermedio = interpolar(anterior.base, base, t);
+            PVector puntaIntermedia = interpolar(anterior.punta, punta, t);
+            int tiempoIntermedio = round(lerp(anterior.tiempo, ahora, t));
+            trayectoria.add(new MuestraTrayectoria(
+              baseIntermedio, puntaIntermedia, tiempoIntermedio
+            ));
+          }
+        }
+      }
+    }
+
+    while (trayectoria.size() > 0 &&
+           ahora - trayectoria.get(0).tiempo > VIDA_TRAZADO_MS) {
+      trayectoria.remove(0);
+    }
+    while (trayectoria.size() > 96) trayectoria.remove(0);
+  }
+
+  PVector aCoordenadasLocales(PVector puntoMundo, PVector centroVisual,
+                              float escalaActual, float anguloJugador) {
+    return PVector.sub(puntoMundo, centroVisual)
+      .rotate(-anguloJugador).div(escalaActual);
+  }
+
+  PVector puntoEnFilo(PVector base, PVector punta, float porcentaje) {
+    return interpolar(base, punta, porcentaje);
+  }
+
+  // Construye una unica cinta curva con quads entre cada par de muestras.
+  // La zona cercana a la empunadura es transparente; el filo exterior concentra el brillo.
+  void dibujarTrayectoria(Jugador jugador, int ahora) {
+    if (trayectoria.size() < 2) return;
 
     float escalaActual = jugador.enTorre ? 1.2 : 1;
-    PVector centroVisual = new PVector(jugador.pos.x, jugador.pos.y - jugador.alturaSalto());
-    int vida = duracionAnimacion + COLA_TRAZADO_MS;
-    ArrayList<PVector> puntas = new ArrayList<PVector>();
-    ArrayList<Float> intensidades = new ArrayList<Float>();
-
-    for (MuestraTrayectoria muestra : trayectoria) {
-      float antiguedad = ahora - muestra.tiempo;
-      float intensidad = constrain(1 - antiguedad / (float) vida, 0, 1);
-
-      PVector puntaMundo = PVector.add(
-        muestra.origen,
-        PVector.mult(PVector.fromAngle(muestra.angulo), (largo - 1) * muestra.escala)
-      );
-      PVector puntaLocal = PVector.sub(puntaMundo, centroVisual)
-        .rotate(-jugador.angulo).div(escalaActual);
-      puntas.add(puntaLocal);
-      intensidades.add(intensidad);
-    }
+    PVector centroVisual = new PVector(
+      jugador.pos.x, jugador.pos.y - jugador.alturaSalto()
+    );
 
     pushStyle();
-    noFill();
+    noStroke();
 
-    // Cinta ancha y difusa: cada segmento se atenúa a medida que envejece.
-    for (int i = 1; i < puntas.size(); i++) {
-      PVector anterior = puntas.get(i - 1);
-      PVector actual = puntas.get(i);
-      float intensidad = (intensidades.get(i - 1) + intensidades.get(i)) * 0.5;
-      stroke(c, 54 * intensidad);
-      strokeWeight(6.5 * intensidad);
-      line(anterior.x, anterior.y, actual.x, actual.y);
-      stroke(lerpColor(c, color(255), 0.45), 82 * intensidad);
-      strokeWeight(1.6 * intensidad);
-      line(anterior.x, anterior.y, actual.x, actual.y);
+    // Cada banda une dos muestras consecutivas: no se dibujan armas antiguas.
+    for (int i = 1; i < trayectoria.size(); i++) {
+      MuestraTrayectoria anterior = trayectoria.get(i - 1);
+      MuestraTrayectoria actual = trayectoria.get(i);
+
+      float edadAnterior = constrain(
+        1 - (ahora - anterior.tiempo) / (float) VIDA_TRAZADO_MS, 0, 1
+      );
+      float edadActual = constrain(
+        1 - (ahora - actual.tiempo) / (float) VIDA_TRAZADO_MS, 0, 1
+      );
+      float intensidad = pow((edadAnterior + edadActual) * 0.5, 2.0);
+      if (intensidad < 0.006) continue;
+
+      PVector baseAnterior = aCoordenadasLocales(
+        anterior.base, centroVisual, escalaActual, jugador.angulo
+      );
+      PVector puntaAnterior = aCoordenadasLocales(
+        anterior.punta, centroVisual, escalaActual, jugador.angulo
+      );
+      PVector baseActual = aCoordenadasLocales(
+        actual.base, centroVisual, escalaActual, jugador.angulo
+      );
+      PVector puntaActual = aCoordenadasLocales(
+        actual.punta, centroVisual, escalaActual, jugador.angulo
+      );
+
+      for (int banda = 0; banda < BANDAS_TRAZADO; banda++) {
+        float u0 = banda / (float) BANDAS_TRAZADO;
+        float u1 = (banda + 1) / (float) BANDAS_TRAZADO;
+        float centroBanda = (u0 + u1) * 0.5;
+        float brilloFilo = pow(centroBanda, 1.45);
+        float alfa = 92 * intensidad * brilloFilo;
+        if (alfa < 1) continue;
+
+        PVector a = puntoEnFilo(baseAnterior, puntaAnterior, u0);
+        PVector b = puntoEnFilo(baseAnterior, puntaAnterior, u1);
+        PVector c1 = puntoEnFilo(baseActual, puntaActual, u1);
+        PVector d = puntoEnFilo(baseActual, puntaActual, u0);
+
+        fill(lerpColor(c, color(245, 250, 255), 0.28), alfa);
+        beginShape(QUADS);
+        vertex(a.x, a.y);
+        vertex(b.x, b.y);
+        vertex(c1.x, c1.y);
+        vertex(d.x, d.y);
+        endShape(CLOSE);
+      }
     }
 
-    // Ecos de la silueta completa, espaciados para dar sensacion de velocidad.
-    for (int i = 0; i < trayectoria.size(); i += 3) {
-      MuestraTrayectoria muestra = trayectoria.get(i);
-      float intensidad = intensidades.get(i);
-      if (intensidad <= 0.02) continue;
+    // Un filo luminoso y continuo recorre la curva; refuerza la direccion del movimiento.
+    strokeCap(ROUND);
+    for (int i = 1; i < trayectoria.size(); i++) {
+      MuestraTrayectoria anterior = trayectoria.get(i - 1);
+      MuestraTrayectoria actual = trayectoria.get(i);
+      float edad = (ahora - actual.tiempo) / (float) VIDA_TRAZADO_MS;
+      float intensidad = pow(constrain(1 - edad, 0, 1), 2.0);
+      if (intensidad < 0.015) continue;
 
-      PVector origenLocal = PVector.sub(muestra.origen, centroVisual)
-        .rotate(-jugador.angulo).div(escalaActual);
-      float anguloLocal = muestra.angulo - jugador.angulo;
-      float alfa = 58 * intensidad;
+      PVector puntaAnterior = aCoordenadasLocales(
+        anterior.punta, centroVisual, escalaActual, jugador.angulo
+      );
+      PVector puntaActual = aCoordenadasLocales(
+        actual.punta, centroVisual, escalaActual, jugador.angulo
+      );
 
-      pushMatrix();
-      translate(origenLocal.x, origenLocal.y);
-      rotate(anguloLocal);
-      scale(muestra.escala / escalaActual);
-      dibujarFormaArma(largo, alfa);
-      popMatrix();
+      stroke(c, 58 * intensidad);
+      strokeWeight(5.5 * intensidad);
+      line(puntaAnterior.x, puntaAnterior.y, puntaActual.x, puntaActual.y);
+
+      stroke(lerpColor(c, color(255), 0.55), 145 * intensidad);
+      strokeWeight(1.35 * intensidad);
+      line(puntaAnterior.x, puntaAnterior.y, puntaActual.x, puntaActual.y);
     }
 
     popStyle();
@@ -299,7 +357,9 @@ class ArmaCuerpoACuerpo extends Arma {
     }
 
     float escala = jugador.enTorre ? 1.2 : 1;
-    PVector centroVisual = new PVector(jugador.pos.x, jugador.pos.y - jugador.alturaSalto());
+    PVector centroVisual = new PVector(
+      jugador.pos.x, jugador.pos.y - jugador.alturaSalto()
+    );
     float anguloMundo = jugador.angulo + rotacion;
     float origenX = (jugador.radio + 11 + avance) * escala;
     PVector origenMundo = PVector.add(
@@ -307,8 +367,18 @@ class ArmaCuerpoACuerpo extends Arma {
       PVector.mult(PVector.fromAngle(anguloMundo), origenX)
     );
 
-    actualizarTrayectoria(origenMundo, anguloMundo, escala, animando, ahora);
-    dibujarTrayectoria(jugador, ahora, largo);
+    // La cinta se toma desde el filo, no desde el mango.
+    PVector baseMundo = PVector.add(
+      origenMundo,
+      PVector.mult(PVector.fromAngle(anguloMundo), 2 * escala)
+    );
+    PVector puntaMundo = PVector.add(
+      origenMundo,
+      PVector.mult(PVector.fromAngle(anguloMundo), largo * escala)
+    );
+
+    actualizarTrayectoria(baseMundo, puntaMundo, animando, ahora);
+    dibujarTrayectoria(jugador, ahora);
 
     float alfa = animando ? 245 - 25 * sin(progreso * PI) : 245;
     pushMatrix();
