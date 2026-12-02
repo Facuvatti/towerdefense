@@ -276,11 +276,11 @@ class ArmaCuerpoACuerpo extends Arma {
       } else if (progreso < 0.82) {
         float fase = (progreso - 0.18) / 0.64;
         float suave = fase * fase * (3 - 2 * fase);
-        rotacion += lerp(-medioArco, medioArco, suave);
+        rotacion = desfaseAtaque + lerp(-medioArco, medioArco, suave);
       } else {
         float fase = (progreso - 0.82) / 0.18;
         float suave = fase * fase * (3 - 2 * fase);
-        rotacion += lerp(medioArco, 0, suave);
+        rotacion = desfaseAtaque + lerp(medioArco, 0, suave);
       }
     } else if (animando && tipoAtaque == LINEAL) {
       // La estocada recorre todo el alcance visual y luego vuelve a guardia.
