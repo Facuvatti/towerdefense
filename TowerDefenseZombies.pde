@@ -428,11 +428,11 @@ void dibujarPanelControles() {
 
   String teclaTorre = str(Character.toUpperCase(jugador.controles.get("torre")));
   String teclaTienda = str(Character.toUpperCase(jugador.controles.get("tienda")));
-  String contexto = torre == null
-    ? str(Character.toUpperCase(TECLA_RECONSTRUIR_TORRE)) + " RECONSTRUIR | P PAUSA"
-    : (jugador.enTorre ? teclaTienda + " TIENDA | " + teclaTorre + " BAJAR | P PAUSA"
-      : teclaTorre + " SUBIR | P PAUSA");
-  controlUI(pad + col * 5, y + 17, "TORRE / MENU", contexto, "Acciones contextuales");
+  String contexto = torre == null ? str(Character.toUpperCase(TECLA_RECONSTRUIR_TORRE)) + " / P"
+    : (jugador.enTorre ? teclaTienda + " / " + teclaTorre + " / P" : teclaTorre + " / P");
+  String ayudaTorre = torre == null ? "Reconstruir / pausa"
+    : (jugador.enTorre ? "Tienda / bajar / pausa" : "Subir / pausa");
+  controlUI(pad + col * 5, y + 17, "TORRE / MENU", contexto, ayudaTorre);
 
   String armas = jugador.armas.size() > 1 ? "1-" + min(9, jugador.armas.size()) : "—";
   controlUI(pad + col * 6, y + 17, "ARMAS", armas, "Cambiar arma equipada");
