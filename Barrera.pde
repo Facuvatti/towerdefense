@@ -117,6 +117,19 @@ void avisar(String s) {
   avisoBarreraT = 70;
 }
 
+void desmontarBarreraEnCursor() {
+  int columna = floor(mouseX / (float) CELDA);
+  int fila = floor(mouseY / (float) CELDA);
+  Barrera b = obtenerBarreraEnCelda(columna, fila);
+  if (b == null) { avisar("No hay una barrera en esa celda"); return; }
+
+  quitarBarrera(b);
+  barreras.remove(b);
+  for (PVector p : b.puntos) astillas(p);
+  madera = min(MADERA_MAXIMA, madera + COSTO_BARRERA_MADERA * 0.5);
+  avisar("Barrera desmontada: +4 madera");
+}
+
 void construirBarrera() {
   if (avisoBarreraT > 0) avisoBarreraT--;
   if (!mousePressed || mouseButton != LEFT) {
@@ -248,23 +261,23 @@ void previsualizarBarrera() {
   int columna = floor(mouseX / (float) CELDA);
   int fila = floor(mouseY / (float) CELDA);
   boolean ocupada = hayBarreraEnCelda(columna, fila);
-  String err = ocupada ? "Bloque ocupado" : (madera < CELDA ? "Sin madera" : motivoInvalido(columna, fila));
-  boolean ok = err == null;
+  String err = ocupada ? "Bloque ocupado" : (madera < COSTO_BARRERA_MADERA ? "Sin madera" : motivoInvalido(columna, fila));
+  boolean ok = err == null || ocupada;
   float x = columna * CELDA + CELDA/2.0;
   float y = fila * CELDA + CELDA/2.0;
 
   rectMode(CENTER);
   noStroke();
-  fill(ok ? color(110, 255, 135, 100) : color(255, 80, 80, 115));
+  fill(ocupada ? color(255, 190, 80, 125) : (ok ? color(110, 255, 135, 100) : color(255, 80, 80, 115)));
   rect(x, y, CELDA, CELDA);
-  stroke(ok ? color(145, 255, 165, 230) : color(255, 125, 115, 230));
+  stroke(ocupada ? color(255, 210, 120, 240) : (ok ? color(145, 255, 165, 230) : color(255, 125, 115, 230)));
   noFill(); rect(x, y, CELDA - 1, CELDA - 1);
   noStroke();
 
-  String info = "BLOQUE " + CELDA + "x" + CELDA + "  |  COSTO " + CELDA
-    + " MADERA  |  DISPONIBLE " + round(madera) + " / " + round(MADERA_MAXIMA);
+  String info = "IZQ: CONSTRUIR (" + round(COSTO_BARRERA_MADERA) + ")  |  DER: DESMONTAR (+4)  |  MADERA " + round(madera) + " / " + round(MADERA_MAXIMA);
   texto(info, width/2, 62, 13, color(245), CENTER);
-  if (avisoBarreraT > 0) texto(avisoBarrera, mouseX, mouseY - 20, 12, color(255, 145, 130), CENTER);
+  if (avisoBarreraT > 0) texto(avisoBarrera, mouseX, mouseY - 20, 12, color(255, 210, 130), CENTER);
+  else if (ocupada) texto("CLICK DERECHO PARA DESMONTAR", mouseX, mouseY - 20, 12, color(255, 220, 145), CENTER);
   else if (!ok) texto(err, mouseX, mouseY - 20, 12, color(255, 145, 130), CENTER);
 }
 
