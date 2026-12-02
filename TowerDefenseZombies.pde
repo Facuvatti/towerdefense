@@ -440,14 +440,15 @@ void dibujarPanelControles() {
 }
 
 void controlUI(float x, float y, String titulo, String tecla, String ayuda) {
-  texto(titulo, x, y, 12, color(135, 195, 165), LEFT);
+  texto(titulo, x, y, 14, color(135, 195, 165), LEFT);
+  textSize(15);
   float anchoTecla = min(150, max(76, textWidth(tecla) + 24));
   noStroke();
   fill(54, 75, 68);
   rectMode(CORNER);
   rect(x, y + 12, anchoTecla, 27, 5);
-  texto(tecla, x + anchoTecla/2, y + 25, 15, color(255), CENTER);
-  texto(ayuda, x, y + 53, 12, color(190, 205, 205), LEFT);
+  texto(tecla, x + anchoTecla/2, y + 25, 16, color(255), CENTER);
+  texto(ayuda, x, y + 53, 13, color(190, 205, 205), LEFT);
 }
 
 void registrarGasto(int monto, float x, float y) {
