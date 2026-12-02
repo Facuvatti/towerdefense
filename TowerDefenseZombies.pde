@@ -243,42 +243,69 @@ void mostrarAnimacionTorreta(float x, float y, String error) {
 
 // Areas donde no se puede construir una torreta: separacion minima entre torretas
 // y distancia de seguridad alrededor de cada bloque de barrera.
+// Dibuja como bloques de la grilla todas las celdas que intersectan una zona
+// donde la colocacion de una torreta esta prohibida.
+void dibujarCeldaProhibida(int columna, int fila, color relleno, color borde) {
+  if (columna < 0 || fila < 0 || columna >= cols || fila >= filas) return;
+  float x = columna * CELDA;
+  float y = fila * CELDA;
+  noStroke();
+  fill(relleno);
+  rect(x, y, CELDA, CELDA);
+  noFill();
+  stroke(borde);
+  strokeWeight(0.8);
+  rect(x + 0.4, y + 0.4, CELDA - 0.8, CELDA - 0.8);
+}
+
 void dibujarZonasProhibidasTorreta() {
   pushStyle();
   rectMode(CORNER);
-  ellipseMode(CENTER);
 
-  // Las torretas necesitan 90 px entre sus centros.
-  noStroke();
-  fill(255, 85, 75, 18);
-  for (Torre t : torres)
-    ellipse(t.pos.x, t.pos.y, 2 * DIST_TORRETAS, 2 * DIST_TORRETAS);
-  noFill();
-  stroke(255, 115, 100, 72);
-  strokeWeight(1.2);
-  for (Torre t : torres)
-    ellipse(t.pos.x, t.pos.y, 2 * DIST_TORRETAS, 2 * DIST_TORRETAS);
-
-  // Cada barrera bloquea un margen de 14 + HUECO (46 px) desde su borde.
-  float margenBarrera = 14 + HUECO;
-  noStroke();
-  fill(255, 175, 75, 17);
-  for (Barrera b : barreras) {
-    if (!b.solida()) continue;
-    rect(b.minX - margenBarrera, b.minY - margenBarrera,
-      CELDA + 2 * margenBarrera, CELDA + 2 * margenBarrera, margenBarrera);
+  // Separacion minima entre torretas: se marcan las celdas de 8x8
+  // que tocan el radio de exclusion, no un circulo continuo.
+  color rellenoTorreta = color(255, 85, 75, 48);
+  color bordeTorreta = color(255, 115, 100, 125);
+  for (Torre t : torres) {
+    int minCol = max(0, floor((t.pos.x - DIST_TORRETAS) / CELDA));
+    int maxCol = min(cols - 1, floor((t.pos.x + DIST_TORRETAS) / CELDA));
+    int minFila = max(0, floor((t.pos.y - DIST_TORRETAS) / CELDA));
+    int maxFila = min(filas - 1, floor((t.pos.y + DIST_TORRETAS) / CELDA));
+    for (int fila = minFila; fila <= maxFila; fila++) {
+      for (int col = minCol; col <= maxCol; col++) {
+        float x0 = col * CELDA, y0 = fila * CELDA;
+        float qx = constrain(t.pos.x, x0, x0 + CELDA);
+        float qy = constrain(t.pos.y, y0, y0 + CELDA);
+        float dx = t.pos.x - qx, dy = t.pos.y - qy;
+        if (dx * dx + dy * dy < DIST_TORRETAS * DIST_TORRETAS)
+          dibujarCeldaProhibida(col, fila, rellenoTorreta, bordeTorreta);
+      }
+    }
   }
-  noFill();
-  stroke(255, 190, 105, 68);
-  strokeWeight(1.1);
+
+  // Las barreras bloquean un margen de 14 + HUECO desde sus bordes.
+  // Se rasteriza el margen respetando la distancia real al bloque cuadrado.
+  float margenBarrera = 14 + HUECO;
+  color rellenoBarrera = color(255, 175, 75, 48);
+  color bordeBarrera = color(255, 190, 105, 125);
   for (Barrera b : barreras) {
     if (!b.solida()) continue;
-    rect(b.minX - margenBarrera, b.minY - margenBarrera,
-      CELDA + 2 * margenBarrera, CELDA + 2 * margenBarrera, margenBarrera);
+    int minCol = max(0, floor((b.minX - margenBarrera) / CELDA));
+    int maxCol = min(cols - 1, floor((b.maxX + margenBarrera) / CELDA));
+    int minFila = max(0, floor((b.minY - margenBarrera) / CELDA));
+    int maxFila = min(filas - 1, floor((b.maxY + margenBarrera) / CELDA));
+    for (int fila = minFila; fila <= maxFila; fila++) {
+      for (int col = minCol; col <= maxCol; col++) {
+        float x0 = col * CELDA, y0 = fila * CELDA;
+        float dx = max(max(b.minX - (x0 + CELDA), 0), x0 - b.maxX);
+        float dy = max(max(b.minY - (y0 + CELDA), 0), y0 - b.maxY);
+        if (dx * dx + dy * dy < margenBarrera * margenBarrera)
+          dibujarCeldaProhibida(col, fila, rellenoBarrera, bordeBarrera);
+      }
+    }
   }
   popStyle();
 }
-
 void previsualizarTorre() {
   boolean animando = vistaTorreT > 0;
   boolean seguirCursor = mostrarAlcanceTorreta;
