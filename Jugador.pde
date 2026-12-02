@@ -88,7 +88,7 @@ class Jugador extends Entidad {
   // Las torres y los limites del mapa siguen siendo obstaculos: el salto solo atraviesa barreras.
   boolean fueraDeZonaDeSalto(PVector punto) {
     if (punto.x < radio || punto.x > width - radio ||
-        punto.y < radio + 46 || punto.y > height - radio) return true;
+        punto.y < radio + 88 || punto.y > height - radio - 82) return true;
     if (torre != null &&
         PVector.dist(punto, torre.pos) < radio + torre.radio) return true;
     for (Torre t : torres)
@@ -248,7 +248,7 @@ class Jugador extends Entidad {
           if (torre != null && colision(torre)) separarDe(torre);
           for (Torre t : torres) if (colision(t)) separarDe(t);
           pos.x = constrain(pos.x, radio, width - radio);
-          pos.y = constrain(pos.y, radio + 46, height - radio);
+          pos.y = constrain(pos.y, radio + 88, height - radio - 82);
           return;
         }
       }
@@ -265,7 +265,7 @@ class Jugador extends Entidad {
 
     if (torre != null && colision(torre)) separarDe(torre);
     for (Torre t : torres) if (colision(t)) separarDe(t);
-    pos.x = constrain(pos.x, radio, width - radio); pos.y = constrain(pos.y, radio + 46, height - radio);   // el borde va ultimo
+    pos.x = constrain(pos.x, radio, width - radio); pos.y = constrain(pos.y, radio + 88, height - radio - 82);   // respeta las franjas del HUD
   }
 
   boolean tieneArmaDeFuego() {
