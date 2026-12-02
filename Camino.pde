@@ -99,6 +99,7 @@ void iniciarCampo() {
   barreraPorCelda = new Barrera[cols * filas];
   cantidadBarrerasEnMapa = 0;
   revisionMapaBarrera = 0;
+  cambiosBarreraPendientes = false;
 }
 
 boolean hayBarreras() {
