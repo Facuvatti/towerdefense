@@ -21,10 +21,10 @@ String[] tutorialTitulos = {
 String[] tutorialTextos = {
   "Usá WASD o las flechas configuradas para moverte. El cursor apunta tu arma. Alejate al menos 120 píxeles del punto inicial para conocer el terreno.",
   "Acercate a la torre central y presioná " + str(Character.toUpperCase('e')) + " (por defecto; puede estar reasignada). Dentro de la torre quedás protegido y no podés caminar.",
-  "La tienda se abre con Q (por defecto) y ÚNICAMENTE mientras estás dentro de la torre. Afuera no funciona. Comprá armas, munición, curación, reparación, madera y mejoras con monedas/materiales. Abrila y cerrala para continuar.",
+  "La tienda se abre con la tecla configurada para tienda y ÚNICAMENTE mientras estás dentro de la torre. Afuera no funciona. Comprá armas, munición, curación, reparación, madera y mejoras con monedas/materiales. Abrila y cerrala para continuar.",
   "Volvé a presionar la tecla de torre para bajar. La tienda deja de estar disponible al salir. Vas a necesitar moverte por el mapa para construir y combatir.",
   "Hacé CLICK DERECHO en una posición válida para comprar una torreta ($100). Separalas al menos 90 px y no las pongas pegadas a la torre ni a una barrera. Cubren automáticamente su radio de ataque.",
-  "Presioná B para activar construcción y mantené CLICK IZQUIERDO mientras arrastrás. Cada bloque cuesta 8 de madera; empezás con 300. En la tienda podés comprar 150 más por $40. Volvé a presionar B para salir del modo.",
+  "Presioná la tecla configurada para barreras y mantené CLICK IZQUIERDO mientras arrastrás. Cada bloque cuesta 8 de madera; empezás con 300. En la tienda podés comprar 150 más por $40. Volvé a presionar esa tecla para salir del modo.",
   "Con CLICK IZQUIERDO atacás. Las armas de fuego consumen munición; las cuerpo a cuerpo tienen distintos alcances y formas de impacto. Usá 1-9 para cambiar entre armas compradas, ESPACIO para saltar barreras y T para previsualizar el alcance de torretas.",
   "Las oleadas aumentan la presión. Caminantes son básicos; corredores rápidos; tanques resistentes; jefes muy fuertes. También hay saltadores, voladores, demoledores, berserkers, regeneradores y sanadores. Priorizá amenazas y protegé la torre."
 };
@@ -74,6 +74,11 @@ void finalizarTutorial() {
   baseDatos.guardarPartida(false);
 }
 
+String teclaTutorial(String accion) {
+  char k = jugador.controles.get(accion);
+  return k == ' ' ? "ESPACIO" : str(Character.toUpperCase(k));
+}
+
 void dibujarTutorial() {
   if (!tutorialActivo || estado == FIN || estado == MENU) return;
   float pw = min(900, width - 40);
@@ -99,7 +104,18 @@ void dibujarTutorial() {
   fill(238);
   textAlign(LEFT, TOP);
   textSize(15);
-  text(tutorialTextos[tutorialPaso], px + 24, py + 57, pw - 48, 72);
+  String contenido = tutorialTextos[tutorialPaso];
+  if (tutorialPaso == 1)
+    contenido = "Acercate a la torre central y presioná " + teclaTutorial("torre") +
+      ". Dentro de la torre quedás protegido y no podés caminar.";
+  else if (tutorialPaso == 2)
+    contenido = "La tienda se abre con " + teclaTutorial("tienda") +
+      " y ÚNICAMENTE mientras estás dentro de la torre. Afuera no funciona. Comprá armas, munición, curación, reparación, madera y mejoras con monedas/materiales. Abrila y cerrala para continuar.";
+  else if (tutorialPaso == 5)
+    contenido = "Presioná " + teclaTutorial("barrera") +
+      " para activar construcción y mantené CLICK IZQUIERDO mientras arrastrás. Cada bloque cuesta 8 de madera; empezás con 300. En la tienda podés comprar 150 más por $40. Volvé a presionar " +
+      teclaTutorial("barrera") + " para salir del modo.";
+  text(contenido, px + 24, py + 57, pw - 48, 72);
 
   fill(170, 190, 180);
   textAlign(LEFT, CENTER);
