@@ -102,7 +102,7 @@ void actualizarJuego() {
     OrbeVioleta orbe = orbes.get(i);
     boolean recogido = false;
     for (Zombie z : zombies) {
-      if (!z.potenciado && orbe.colision(z)) {
+      if (z.puedeAbsorberOrbe() && !z.potenciado && orbe.colision(z)) {
         z.potenciar();
         particulas.emitir(z.pos, 18, color(190, 90, 255), 1, 3.5, 3, 32, 0, TWO_PI);
         recogido = true;
