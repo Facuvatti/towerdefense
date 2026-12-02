@@ -22,7 +22,7 @@ class Jugador extends Entidad {
   PVector direccionSalto = new PVector(1, 0);
 
   Jugador(float x, float y) {
-    super(x, y, 11, 100, 0, 140);
+    super(x, y, 12.5, 100, 0, 140);
     velMax = 3.4;
     controles.put("arriba", 'w'); controles.put("abajo", 's');
     controles.put("izquierda", 'a'); controles.put("derecha", 'd');
@@ -375,6 +375,7 @@ class Jugador extends Entidad {
     fill(0, 70);
     ellipse(0, 4, radio*2.4 * (1 - elevacion / max(1, radio*3)), radio*1.6);
     translate(0, -elevacion);
+    scale(1.35);  // Mayor presencia visual sin alterar las proporciones del personaje.
     if (enTorre) scale(1.2);
     rotate(anguloCuerpo + giroAtaque);
     rectMode(CENTER);
