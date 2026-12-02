@@ -37,7 +37,11 @@ class OrbeVioleta extends Entidad {
   }
 }
 
+// Los orbes se desbloquean a partir de la ronda 7: no aparecen al inicio.
+final int OLEADA_INICIAL_ORBES = 7;
+
 void generar_orbes_oleada() {
+  if (oleada < OLEADA_INICIAL_ORBES) return;
   int cantidad = 1 + (random(1) < 0.20 ? 1 : 0);
   for (int i = 0; i < cantidad; i++) {
     float x = random(70, max(71, width - 70));
