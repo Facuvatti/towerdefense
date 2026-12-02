@@ -292,11 +292,25 @@ class Jugador extends Entidad {
     if (enTorre) scale(1.2);   // arriba de la torre se ve mas grande (altura)
     rotate(angulo);
     color cuerpo = flash > 0 ? color(255) : color(60, 110, 200);
-    fill(230, 190, 150); rect(radio*0.8, -radio*0.75, 7, 5); rect(radio + 4, radio*0.5, 7, 5);
+    ArmaCuerpoACuerpo armaCuerpo = arma instanceof ArmaCuerpoACuerpo
+      ? (ArmaCuerpoACuerpo) arma : null;
+
+    // El brazo de apoyo queda detras del torso; las armas de fuego conservan sus manos actuales.
+    if (armaCuerpo != null) {
+      armaCuerpo.mostrarBrazoApoyo(this, cuerpo);
+    } else {
+      fill(230, 190, 150);
+      rect(radio*0.8, -radio*0.75, 7, 5);
+      rect(radio + 4, radio*0.5, 7, 5);
+    }
+
     fill(cuerpo); rect(0, 0, radio*1.7, radio*2.2);
     fill(lerpColor(cuerpo, color(0), 0.4)); rect(-radio*0.4, 0, radio*0.6, radio*1.6);
     fill(90, 70, 45); rect(radio*0.15, 0, radio*1.2, radio*1.2);
     fill(120, 95, 60); rect(radio*0.3, 0, radio*0.6, radio*0.7);
+
+    // La mano principal sigue la misma pose que el mango del arma.
+    if (armaCuerpo != null) armaCuerpo.mostrarBrazoPrincipal(this, cuerpo);
     arma.mostrar(this);
     popMatrix();
   }
