@@ -242,7 +242,7 @@ class BaseDatos {
     String id=reg.getString("creacionId","");
     if(id.length()>0) {
       JSONObject def=buscarCreacion(id);
-      if(def!=null) return new Arma(def);
+      if(def!=null) return new ArmaDeFuego(def);
     }
     String nombre=reg.getString("nombre","Pistola");
     for(Arma a:catalogo) if(a.nombre.equals(nombre)) return a;
@@ -258,7 +258,7 @@ class BaseDatos {
     String id=def.getString("id","");
     if(id.length()==0) return;
     for(Arma a:catalogo) if(a.creacionId.equals(id)) return;
-    Arma nueva=new Arma(def);
+    Arma nueva=new ArmaDeFuego(def);
     nueva.precio=def.getInt("precio",250);
     catalogo.add(nueva);
     if(tienda!=null) tienda.agregarArma(nueva);
@@ -297,7 +297,11 @@ class BaseDatos {
       j.setString("control_"+accion,String.valueOf(jugador.controles.get(accion)));
     JSONArray inv=new JSONArray();
     for(Arma a:jugador.armas) {
-      JSONObject ar=new JSONObject(); ar.setString("nombre",a.nombre); ar.setString("creacionId",a.creacionId); inv.append(ar);
+      JSONObject ar=new JSONObject();
+      ar.setString("nombre",a.nombre);
+      ar.setString("creacionId",a.creacionId);
+      ar.setString("tipo",a instanceof ArmaDeFuego ? "FUEGO" : "CUERPO_A_CUERPO");
+      inv.append(ar);
     }
     j.setJSONArray("armas",inv); j.setInt("armaEquipada",max(0,jugador.armas.indexOf(jugador.arma)));
     p.setJSONObject("jugadorEstado",j);
