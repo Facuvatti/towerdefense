@@ -241,6 +241,44 @@ void mostrarAnimacionTorreta(float x, float y, String error) {
   vistaTorreT = 24;
 }
 
+// Areas donde no se puede construir una torreta: separacion minima entre torretas
+// y distancia de seguridad alrededor de cada bloque de barrera.
+void dibujarZonasProhibidasTorreta() {
+  pushStyle();
+  rectMode(CORNER);
+  ellipseMode(CENTER);
+
+  // Las torretas necesitan 90 px entre sus centros.
+  noStroke();
+  fill(255, 85, 75, 18);
+  for (Torre t : torres)
+    ellipse(t.pos.x, t.pos.y, 2 * DIST_TORRETAS, 2 * DIST_TORRETAS);
+  noFill();
+  stroke(255, 115, 100, 72);
+  strokeWeight(1.2);
+  for (Torre t : torres)
+    ellipse(t.pos.x, t.pos.y, 2 * DIST_TORRETAS, 2 * DIST_TORRETAS);
+
+  // Cada barrera bloquea un margen de 14 + HUECO (46 px) desde su borde.
+  float margenBarrera = 14 + HUECO;
+  noStroke();
+  fill(255, 175, 75, 17);
+  for (Barrera b : barreras) {
+    if (!b.solida()) continue;
+    rect(b.minX - margenBarrera, b.minY - margenBarrera,
+      CELDA + 2 * margenBarrera, CELDA + 2 * margenBarrera, margenBarrera);
+  }
+  noFill();
+  stroke(255, 190, 105, 68);
+  strokeWeight(1.1);
+  for (Barrera b : barreras) {
+    if (!b.solida()) continue;
+    rect(b.minX - margenBarrera, b.minY - margenBarrera,
+      CELDA + 2 * margenBarrera, CELDA + 2 * margenBarrera, margenBarrera);
+  }
+  popStyle();
+}
+
 void previsualizarTorre() {
   boolean animando = vistaTorreT > 0;
   boolean seguirCursor = mostrarAlcanceTorreta;
@@ -255,8 +293,9 @@ void previsualizarTorre() {
   float escala = animando ? 0.72 + 0.28 * sin(progreso * HALF_PI) : 1;
   int alfa = animando ? round(210 * vistaTorreT / 24.0) : 135;
 
-  noFill(); stroke(255, 80, 80, 40);
-  for (Torre t : torres) ellipse(t.pos.x, t.pos.y, 2 * DIST_TORRETAS, 2 * DIST_TORRETAS);
+  // Las zonas de exclusion se muestran solo mientras T mantiene activa la vista.
+  if (seguirCursor) dibujarZonasProhibidasTorreta();
+
   stroke(ok ? color(120, 255, 140, alfa) : color(255, 80, 80, alfa));
   strokeWeight(2);
   ellipse(x, y, 2 * ALCANCE_TORRETA * escala, 2 * ALCANCE_TORRETA * escala);
