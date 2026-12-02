@@ -78,8 +78,37 @@ PVector punto_borde(int lado) {
 
 int elegir_tipo() {
   float r = random(1);
-  if (oleada >= 4 && r < 0.10) return 2;
-  if (oleada >= 2 && r < 0.32) return 1;
+  // Cada arquetipo se incorpora gradualmente para que la dificultad escale.
+  if (oleada >= 12) {
+    if (r < 0.06) return SANADOR;
+    if (r < 0.13) return REGENERADOR;
+    if (r < 0.22) return BERSERKER;
+    if (r < 0.31) return DEMOLEDOR;
+    if (r < 0.39) return VOLADOR;
+    if (r < 0.48) return SALTADOR;
+    if (r < 0.63) return 2;
+    if (r < 0.82) return 1;
+    return 0;
+  }
+  if (oleada >= 9) {
+    if (r < 0.08) return REGENERADOR;
+    if (r < 0.18) return BERSERKER;
+    if (r < 0.30) return DEMOLEDOR;
+    if (r < 0.40) return VOLADOR;
+    if (r < 0.52) return SALTADOR;
+    if (r < 0.67) return 2;
+    if (r < 0.85) return 1;
+    return 0;
+  }
+  if (oleada >= 6) {
+    if (r < 0.12) return VOLADOR;
+    if (r < 0.25) return SALTADOR;
+    if (r < 0.42) return 2;
+    if (r < 0.68) return 1;
+    return 0;
+  }
+  if (oleada >= 4 && r < 0.12) return 2;
+  if (oleada >= 2 && r < 0.35) return 1;
   return 0;
 }
 
@@ -88,7 +117,7 @@ void inicializar_enemigos(int[] lados, int[] cant) {
     for (int k = 0; k < cant[i]; k++) {
       PVector p = punto_borde(lados[i]);
       JSONObject personalizada = baseDatos.creacionAleatoria("ZOMBIE");
-      if (personalizada != null && random(1) < 0.30)
+      if (personalizada != null && random(1) < 0.22)
         zombies.add(new Zombie(p.x, p.y, personalizada));
       else
         zombies.add(new Zombie(p.x, p.y, elegir_tipo()));
