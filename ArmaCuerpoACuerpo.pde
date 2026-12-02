@@ -104,6 +104,8 @@ class ArmaCuerpoACuerpo extends Arma {
 
     pushStyle();
     noFill();
+    float escalaVisual = jugador.enTorre ? 1.2 : 1;
+    PVector centroVisual = new PVector(jugador.pos.x, jugador.pos.y - jugador.alturaSalto());
     PVector puntaAnterior = null;
 
     for (MuestraTrayectoria muestra : trayectoria) {
@@ -111,8 +113,10 @@ class ArmaCuerpoACuerpo extends Arma {
       float intensidad = constrain(1 - antiguedad / (float) VIDA_TRAZADO_MS, 0, 1);
       float alfa = 105 * intensidad;
 
-      PVector baseLocal = PVector.sub(muestra.base, jugador.pos).rotate(-jugador.angulo);
-      PVector puntaLocal = PVector.sub(muestra.punta, jugador.pos).rotate(-jugador.angulo);
+      PVector baseLocal = PVector.sub(muestra.base, centroVisual)
+        .rotate(-jugador.angulo).div(escalaVisual);
+      PVector puntaLocal = PVector.sub(muestra.punta, centroVisual)
+        .rotate(-jugador.angulo).div(escalaVisual);
 
       if (puntaAnterior != null) {
         stroke(c, alfa * 0.75);
@@ -165,9 +169,12 @@ class ArmaCuerpoACuerpo extends Arma {
     float puntaX = baseX + largoHoja;
     float anguloMundo = jugador.angulo + rotacion;
     PVector direccionVisual = PVector.fromAngle(anguloMundo);
-    PVector baseMundo = PVector.add(jugador.pos, PVector.mult(direccionVisual, baseX));
-    PVector puntaMundo = PVector.add(jugador.pos,
-      PVector.mult(direccionVisual, puntaX + 4));
+    float escalaVisual = jugador.enTorre ? 1.2 : 1;
+    PVector centroVisual = new PVector(jugador.pos.x, jugador.pos.y - jugador.alturaSalto());
+    PVector baseMundo = PVector.add(centroVisual,
+      PVector.mult(direccionVisual, baseX * escalaVisual));
+    PVector puntaMundo = PVector.add(centroVisual,
+      PVector.mult(direccionVisual, (puntaX + 4) * escalaVisual));
 
     actualizarTrayectoria(baseMundo, puntaMundo, animando, ahora);
     dibujarTrayectoria(jugador, ahora);
