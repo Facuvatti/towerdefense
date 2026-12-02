@@ -355,6 +355,7 @@ class Jugador extends Entidad {
   }
 
   void mostrar() {
+    pushStyle();
     if (cargaTorre() < 1) {
       noFill(); stroke(255, 220, 80, 200); strokeWeight(2);
       arc(pos.x, pos.y, radio*3.4, radio*3.4, -HALF_PI, -HALF_PI + TWO_PI*cargaTorre());
@@ -456,5 +457,6 @@ class Jugador extends Entidad {
 
     arma.mostrar(this);
     popMatrix();
+    popStyle();
   }
 }
