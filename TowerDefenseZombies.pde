@@ -3,6 +3,7 @@
 final int MENU = 0, JUEGO = 1, PAUSA = 2, FIN = 3, TIENDA = 4, IDENTIDAD = 5, SELECCION = 6, EDITOR = 7, RANKING_PERSONAL = 8, RANKING_GENERAL = 9;
 int CENTRO_Y;   // centro vertical del mapa, calculado segun la resolucion
 int estado = MENU;
+boolean tutorialPendienteIdentidad = false;
 Jugador jugador;
 ArrayList<Zombie> zombies = new ArrayList<Zombie>();
 ArrayList<Bala> balas = new ArrayList<Bala>();
@@ -86,6 +87,7 @@ void draw() {
   if (estado == PAUSA) overlay("PAUSA", "P para continuar");
   if (estado == TIENDA) tienda.mostrar();
   if (estado == FIN) overlay("GAME OVER", "Oleada " + oleada + "   Puntaje " + puntaje + "\nENTER para reiniciar");
+  if (tutorialActivo) dibujarTutorial();
 }
 
 void actualizarJuego() {
@@ -157,16 +159,17 @@ void actualizarJuego() {
   if (jugador.murio() && estado != FIN) { estado = FIN; particulas.explosion(jugador.pos); shake = 12; baseDatos.guardarPartida(true); }
   if (estado == JUEGO && frameCount % 120 == 0) baseDatos.guardarPartida(false);
 
-  // Flujo de oleadas
-  if (zombies.isEmpty()) {
+  // Durante el tutorial las oleadas quedan suspendidas hasta completar la guia.
+  if (!tutorialActivo && zombies.isEmpty()) {
     if (cuentaAtras <= 0 && oleada >= 0) {
       if (oleada > 0) {
         monedas += 20*oleada; jugador.vida = min(jugador.vidaMax, jugador.vida + 25);
-        jugador.municion = min(jugador.municionMax, jugador.municion + 20);   // para no quedar trabado sin balas
+        jugador.municion = min(jugador.municionMax, jugador.municion + 20);
       }
       cuentaAtras = 600;
     } else if (--cuentaAtras <= 0) { iniciar_oleada(); }
   }
+  if (tutorialActivo) actualizarTutorial();
   if (bannerT > 0) bannerT--;
   if (avisoT > 0) avisoT--;
 }
@@ -460,7 +463,7 @@ void dibujarMenu() {
   rectMode(CORNER); image(fondo,0,0); noStroke(); fill(0,175); rect(0,0,width,height);
   float p=sin(frameCount*0.06)*5;
   float tituloY=height*0.16, zombieY=height*0.27, autoresY=height*0.34;
-  float jugarY=height*0.47, editorY=height*0.58, rankingY=height*0.69;
+  float jugarY=height*0.44, tutorialY=height*0.52, editorY=height*0.61, rankingY=height*0.72;
   float rankingW=min(250, (width-64)/2.0);
   float personalX=width/2-rankingW/2-9, generalX=width/2+rankingW/2+9;
   texto("TOWER DEFENSE",width/2,tituloY+p,58,color(120,220,90),CENTER);
@@ -470,6 +473,11 @@ void dibujarMenu() {
   boolean hJ=abs(mouseX-width/2)<130 && abs(mouseY-jugarY)<25;
   rectMode(CENTER); fill(hJ?color(90,190,80):color(50,120,55)); stroke(20); strokeWeight(3);
   rect(width/2,jugarY,260,50); noStroke(); texto("JUGAR",width/2,jugarY,24,color(255),CENTER);
+
+  boolean hT=abs(mouseX-width/2)<130 && abs(mouseY-tutorialY)<21;
+  fill(hT?color(70,150,115):color(40,100,78)); stroke(20);
+  rect(width/2,tutorialY,260,42); noStroke();
+  texto("TUTORIAL",width/2,tutorialY,19,color(255),CENTER);
 
   boolean hE=abs(mouseX-width/2)<145 && abs(mouseY-editorY)<23;
   fill(hE?color(190,130,55):color(115,85,42)); stroke(20);
@@ -494,7 +502,7 @@ void dibujarMenu() {
   }
   texto(c,width/2,height*0.81,12,color(230),CENTER);
   texto(remapIdx>=0?"Presiona la tecla para "+acciones[remapIdx].toUpperCase():"R: reasignar controles | ENTER: jugar | E: editor",
-    width/2,height*0.87,13,remapIdx>=0?color(255,220,80):color(170),CENTER);
+    width/2,height*0.89,13,remapIdx>=0?color(255,220,80):color(170),CENTER);
 }
 
 void abrirRankingPersonal() {
@@ -646,12 +654,21 @@ void crearFondo() {
 }
 
 void mousePressed() {
+  if (tutorialActivo && tutorialPaso == 7 && mouseButton == LEFT) {
+    float pw=min(900,width-40), px=(width-pw)/2, py=88;
+    if(mouseX>px+pw-220 && mouseX<px+pw-24 && mouseY>py+126 && mouseY<py+162) {
+      finalizarTutorial();
+      return;
+    }
+  }
   if(estado==MENU) {
-    float jugarY=height*0.47, editorY=height*0.58, rankingY=height*0.69;
+    float jugarY=height*0.44, tutorialY=height*0.52, editorY=height*0.61, rankingY=height*0.72;
     float rankingW=min(250, (width-64)/2.0);
     float personalX=width/2-rankingW/2-9, generalX=width/2+rankingW/2+9;
     if(remapIdx<0 && abs(mouseX-width/2)<130 && abs(mouseY-jugarY)<25) {
       entradaJugador=baseDatos.jugadorActual; rankingPersonalPendiente=false; estado=IDENTIDAD;
+    } else if(remapIdx<0 && abs(mouseX-width/2)<130 && abs(mouseY-tutorialY)<21) {
+      tutorialPendienteIdentidad=true; entradaJugador=baseDatos.jugadorActual; rankingPersonalPendiente=false; estado=IDENTIDAD;
     } else if(abs(mouseX-width/2)<145 && abs(mouseY-editorY)<23) {
       tipoCreacion="ARMA"; abrirEditor();
     } else if(remapIdx<0 && abs(mouseX-personalX)<rankingW/2 && abs(mouseY-rankingY)<22) {
@@ -691,6 +708,7 @@ void mouseDragged() {
 void mouseReleased() { if(estado==EDITOR) trazoActualEditor=null; ultimaColumnaBarrera=-1; ultimaFilaBarrera=-1; }
 void keyPressed() {
   boolean enter=(key==ENTER || key==RETURN); char k=Character.toLowerCase(key);
+  if(tutorialActivo && key==ESC) { key=0; finalizarTutorial(); return; }
   if(estado==JUEGO && key==ESC){ key=0; estado=PAUSA;}
   if(estado==PAUSA && key==ESC){ key=0; estado=MENU;}
   if(estado==EDITOR) {
@@ -710,13 +728,16 @@ void keyPressed() {
     return;
   }
   if(estado==IDENTIDAD) {
-    if(key==ESC) { key=0; rankingPersonalPendiente=false; estado=MENU; return; }
+    if(key==ESC) { key=0; rankingPersonalPendiente=false; tutorialPendienteIdentidad=false; estado=MENU; return; }
     if(key==BACKSPACE) { if(entradaJugador.length()>0) entradaJugador=entradaJugador.substring(0,entradaJugador.length()-1); }
     else if(enter) {
       if(entradaJugador.trim().length()>0) {
         baseDatos.registrarJugador(entradaJugador);
         if (rankingPersonalPendiente) {
           abrirRankingPersonal();
+        } else if (tutorialPendienteIdentidad) {
+          tutorialPendienteIdentidad=false;
+          iniciarTutorialPartida();
         } else {
           partidasDisponibles=baseDatos.partidasActivas(baseDatos.jugadorActual);
           partidaSeleccionada=0; if(partidasDisponibles.size()>0) estado=SELECCION; else nuevaPartida();
@@ -765,6 +786,7 @@ void keyPressed() {
   if(k==jugador.controles.get("tienda") && nueva) {
     if(estado==JUEGO && jugador.enTorre) { estado=TIENDA; tienda.mensajeT=0; baseDatos.guardarPartida(false); }
     else if(estado==TIENDA) { estado=JUEGO; baseDatos.guardarPartida(false); }
+    if(tutorialActivo) actualizarTutorial();
   }
   if((estado==JUEGO || estado==TIENDA) && k>='1' && k<='9') {
     jugador.equipar(k-'1');
