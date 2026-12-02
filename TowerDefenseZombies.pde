@@ -91,7 +91,7 @@ void draw() {
 void actualizarJuego() {
   jugador.actualizar();
   if (modoBarrera) construirBarrera();   // en modo construccion el click dibuja en vez de disparar
-  else if (mousePressed && mouseButton == LEFT) jugador.disparar();
+  else if (mousePressed && mouseButton == LEFT) jugador.atacar();
   for (Barrera b : barreras) b.actualizar();   // descuenta el flash de golpe
   for (OrbeVioleta orbe : orbes) orbe.actualizar();
   for (Zombie z : zombies) z.actualizar();
@@ -275,7 +275,8 @@ void previsualizarTorre() {
 }
 
 void indicadorTorre() {
-  if (jugador.sinBalasT > 0) texto("SIN BALAS", jugador.pos.x, jugador.pos.y - 32, 12, color(255, 90, 80), CENTER);
+  if (jugador.arma instanceof ArmaDeFuego && jugador.sinBalasT > 0)
+    texto("SIN BALAS", jugador.pos.x, jugador.pos.y - 32, 12, color(255, 90, 80), CENTER);
   if (torre == null) {
     int requerido = materialesMejoraTorre();
     color c = materiales >= requerido ? color(120, 255, 145) : color(220);
@@ -313,9 +314,14 @@ void dibujarHUD() {
   x += anchos[1] + separacion;
   texto("OLEADA " + oleada, x, 23, 16, color(255, 220, 80), LEFT);
   x += anchos[2] + separacion;
-  boolean pocas = jugador.municion < 15;
-  if (!(jugador.municion == 0 && (frameCount / 15) % 2 == 0))
-    texto("BALAS " + jugador.municion, x, 23, 15, pocas ? color(255, 110, 100) : color(245, 220, 150), LEFT);
+  if (jugador.arma instanceof ArmaDeFuego) {
+    boolean pocas = jugador.municion < 15;
+    if (!(jugador.municion == 0 && (frameCount / 15) % 2 == 0))
+      texto("BALAS " + jugador.municion, x, 23, 15,
+        pocas ? color(255, 110, 100) : color(245, 220, 150), LEFT);
+  } else {
+    texto("MELEE", x, 23, 15, color(215, 195, 155), LEFT);
+  }
   x += anchos[3] + separacion;
   texto("$ " + monedas, x, 23, 15,
         dineroFlashT > 0 ? color(255, 255, 150) : color(130, 220, 145), LEFT);
@@ -379,7 +385,7 @@ void dibujarPanelControles() {
   String teclaBarrera = str(Character.toUpperCase(jugador.controles.get("barrera")));
   String linea3 = modoBarrera
     ? "CLICK IZQ. / ARRASTRA: colocar bloque   |   COSTO: " + round(COSTO_BARRERA_MADERA) + " madera   |   " + teclaBarrera + ": salir del modo barrera"
-    : "CLICK IZQ.: disparar   |   CLICK DER.: construir torreta ($" + COSTO_TORRE + ")   |   " + teclaBarrera + ": modo barrera";
+    : "CLICK IZQ.: atacar   |   CLICK DER.: construir torreta ($" + COSTO_TORRE + ")   |   " + teclaBarrera + ": modo barrera";
   texto(linea3, width/2, centroY + 24, round(tam), color(255, 225, 165), CENTER);
 
   String estadoArma = "ARMA: " + jugador.arma.nombre
