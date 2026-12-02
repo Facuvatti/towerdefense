@@ -24,20 +24,22 @@ ArrayList<Arma> catalogo = new ArrayList<Arma>();
 void crearCatalogo() {
   catalogo.clear();
 
-  // Arma inicial: ataque corto en un cono agudo hacia el cursor.
+  // Arma inicial: cuchillo corto con una estocada recta.
+  catalogo.add(new ArmaCuerpoACuerpo(
+    "Cuchillo", 0, 78, 850, 94, 0,
+    ArmaCuerpoACuerpo.LINEAL, 190, color(220, 225, 215)
+  ));
+
+  // Alternativa cuerpo a cuerpo: golpe corto en un cono hacia el cursor.
   catalogo.add(new ArmaCuerpoACuerpo(
     "Golpe", 0, 18, 450, 48, PI / 3.0,
     ArmaCuerpoACuerpo.CONO, 190, color(190, 165, 115)
   ));
 
-  // Comprables: la espada barre todo el circulo; el cuchillo es una estocada recta.
+  // Comprables: la espada barre todo el circulo.
   catalogo.add(new ArmaCuerpoACuerpo(
     "Espada", 300, 28, 650, 55, TWO_PI,
     ArmaCuerpoACuerpo.CIRCULAR, 230, color(205, 215, 225)
-  ));
-  catalogo.add(new ArmaCuerpoACuerpo(
-    "Cuchillo", 400, 78, 850, 94, 0,
-    ArmaCuerpoACuerpo.LINEAL, 190, color(220, 225, 215)
   ));
 
   // Armas de fuego.
