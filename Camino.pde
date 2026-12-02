@@ -9,6 +9,7 @@ boolean[] bloqueada;  // grilla comun: true unicamente en celdas ocupadas por ba
 Barrera[] barreraPorCelda;
 int cantidadBarrerasEnMapa = 0;
 int revisionMapaBarrera = 0;
+boolean cambiosBarreraPendientes = false;
 
 final int[] DIR_X = {0, 1, 1, 1, 0, -1, -1, -1};
 final int[] DIR_Y = {-1, -1, 0, 1, 1, 1, 0, -1};
@@ -127,7 +128,8 @@ void registrarBarrera(Barrera b) {
   bloqueada[indice] = true;
   barreraPorCelda[indice] = b;
   cantidadBarrerasEnMapa++;
-  revisionMapaBarrera++;
+  if (modoBarrera) cambiosBarreraPendientes = true;
+  else revisionMapaBarrera++;
 }
 
 // Al romperse un bloque, libera solamente su propia celda.
@@ -138,7 +140,16 @@ void quitarBarrera(Barrera b) {
   bloqueada[indice] = false;
   barreraPorCelda[indice] = null;
   cantidadBarrerasEnMapa = max(0, cantidadBarrerasEnMapa - 1);
+  if (modoBarrera) cambiosBarreraPendientes = true;
+  else revisionMapaBarrera++;
+}
+
+// Publica una sola revision cuando termina la edicion, sin recalcular rutas
+// por cada bloque agregado o retirado durante el modo de construccion.
+void finalizarEdicionBarrera() {
+  if (!cambiosBarreraPendientes) return;
   revisionMapaBarrera++;
+  cambiosBarreraPendientes = false;
 }
 
 int celdaDePosicion(PVector posicion) {
