@@ -1,13 +1,14 @@
 // Zombie: sigue una ruta A* individual y afronta las barreras que bloquean su recorrido.
 final int JEFE = 3;
-final int TIEMPO_SALTO_BARRERA = 420;   // milisegundos que cuesta cruzar una barrera saltando
-final float[] Z_RADIO   = {10, 8, 15, 22};
-final int[]   Z_VIDA    = {55, 30, 160, 700};
-final int[]   Z_DANO    = {9, 6, 18, 30};
-final int[]   Z_COOLDOWN = {800, 800, 800, 1000};
-final float[] Z_VEL     = {1.0, 2.1, 0.7, 0.55};
-final int[]   Z_PUNTOS  = {10, 15, 50, 300};
-final int[]   Z_BOTIN   = {10, 15, 40, 150};
+final int SALTADOR = 4, VOLADOR = 5, DEMOLEDOR = 6, BERSERKER = 7, REGENERADOR = 8, SANADOR = 9;
+final int TIEMPO_SALTO_BARRERA = 420;
+final float[] Z_RADIO    = {10, 8, 15, 22, 12, 9, 18, 11, 14, 10};
+final int[]   Z_VIDA     = {55, 30, 160, 700, 90, 48, 240, 85, 180, 95};
+final int[]   Z_DANO     = {9, 6, 18, 30, 12, 8, 26, 15, 12, 5};
+final int[]   Z_COOLDOWN = {800, 800, 800, 1000, 850, 700, 1200, 650, 900, 1000};
+final float[] Z_VEL      = {1.0, 2.1, 0.7, 0.55, 1.25, 1.65, 0.55, 1.35, 0.75, 0.95};
+final int[]   Z_PUNTOS   = {10, 15, 50, 300, 35, 40, 85, 45, 65, 70};
+final int[]   Z_BOTIN    = {10, 15, 40, 150, 18, 20, 55, 25, 35, 40};
 
 class Zombie extends Entidad {
   int tipo, puntos, botin;
@@ -20,6 +21,7 @@ class Zombie extends Entidad {
   boolean potenciado = false;
   boolean objetivoEsOrbe = false;
   int inicioSaltoMs = -1, finSaltoMs = -1, duracionSaltoActualMs = TIEMPO_SALTO_BARRERA;
+  int ultimoEfectoEspecialMs = 0;
   CaminoZombie camino = new CaminoZombie();
   Entidad objetivoRuta = null;
 
@@ -28,10 +30,17 @@ class Zombie extends Entidad {
     this.tipo = tipo;
     vida = vidaMax = round(vida * (1 + 0.07 * oleada));
     velMax = Z_VEL[tipo] * random(0.85, 1.15);
-    acel = velMax * 0.2;
+    acel = velMax * (tipo == BERSERKER ? 0.34 : 0.20);
     puntos = Z_PUNTOS[tipo]; botin = Z_BOTIN[tipo];
-    color[] cuerpos = {color(98, 142, 86), color(150, 128, 76), color(74, 104, 98), color(120, 56, 78)};
+    color[] cuerpos = {
+      color(98,142,86), color(150,128,76), color(74,104,98), color(120,56,78),
+      color(176,145,75), color(80,170,190), color(105,83,72), color(170,85,65),
+      color(80,145,105), color(115,105,175)
+    };
     cuerpo = cuerpos[tipo];
+    puedeSaltar = tipo == SALTADOR;
+    volador = tipo == VOLADOR;
+    ultimoEfectoEspecialMs = millis();
   }
 
   Zombie(float x, float y, JSONObject def) {
@@ -44,6 +53,7 @@ class Zombie extends Entidad {
     cuerpo = def.getInt("tinte", color(130,205,115));
     puedeSaltar = def.getBoolean("puedeSaltar", false);
     volador = def.getBoolean("volador", false);
+    ultimoEfectoEspecialMs = millis();
   }
 
   void potenciar() {
@@ -123,10 +133,36 @@ class Zombie extends Entidad {
 
   // El daño crece linealmente con el radio: un zombie de doble tamaño hace el doble de daño.
   int danoBarrera() {
-    return max(1, round(radio));
+    float multiplicador = tipo == DEMOLEDOR || tipo == JEFE ? 2.5 : 1.0;
+    return max(1, round(radio * multiplicador));
+  }
+
+  void aplicarHabilidadEspecial() {
+    int ahora = millis();
+    if (tipo == REGENERADOR && ahora - ultimoEfectoEspecialMs >= 1500) {
+      vida = min(vidaMax, vida + 4);
+      ultimoEfectoEspecialMs = ahora;
+      particulas.emitir(pos, 3, color(105, 235, 145), 0.4, 1.5, 3, 18, 0, TWO_PI);
+    } else if (tipo == SANADOR && ahora - ultimoEfectoEspecialMs >= 1800) {
+      ultimoEfectoEspecialMs = ahora;
+      for (Zombie aliado : zombies) {
+        if (aliado == this || aliado.murio() || PVector.dist(pos, aliado.pos) > 95) continue;
+        int antes = aliado.vida;
+        aliado.vida = min(aliado.vidaMax, aliado.vida + 7);
+        if (aliado.vida > antes)
+          particulas.emitir(aliado.pos, 4, color(145, 205, 255), 0.5, 2, 3, 20, 0, TWO_PI);
+      }
+    }
+    if (tipo == BERSERKER) {
+      float salud = constrain(vida / (float) max(1, vidaMax), 0, 1);
+      float furia = 1.0 + (1.0 - salud) * 0.75;
+      velMax = Z_VEL[tipo] * furia;
+      acel = velMax * 0.34;
+    }
   }
 
   void actualizar() {
+    aplicarHabilidadEspecial();
     // La seleccion del objetivo se hace en TODOS los frames.
     Entidad candidato = objetivoMasCercano();
     boolean cambioObjetivo = candidato != objetivoRuta;
@@ -260,8 +296,21 @@ class Zombie extends Entidad {
     fill(c); rect(0, 0, s*1.6, s*1.9);
     fill(lerpColor(c, color(255), 0.15)); rect(s*0.3, 0, s*1.1, s*1.1);
     fill(225, 40, 40); rect(s*0.7, -s*0.28, 2, 2); rect(s*0.7, s*0.28, 2, 2);
-    if (tipo == JEFE) {
+    if (tipo == JEFE || tipo == DEMOLEDOR) {
       fill(225, 205, 170); rect(s*0.2, -s*0.75, s*0.7, s*0.22); rect(s*0.2, s*0.75, s*0.7, s*0.22);
+    }
+    if (tipo == VOLADOR) {
+      fill(125, 205, 220, 190);
+      ellipse(-s*0.65, -s*0.75, s*0.9, s*1.2);
+      ellipse(-s*0.65, s*0.75, s*0.9, s*1.2);
+    }
+    if (tipo == SANADOR) {
+      noFill(); stroke(155, 195, 255, 190); strokeWeight(2);
+      ellipse(0, 0, s*2.4, s*2.4); noStroke();
+    }
+    if (tipo == BERSERKER && vida < vidaMax * 0.4) {
+      noFill(); stroke(255, 95, 45, 210); strokeWeight(2);
+      ellipse(0, 0, s*2.8, s*2.8); noStroke();
     }
     popMatrix();
     barraVida();
