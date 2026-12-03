@@ -341,6 +341,27 @@ class ArmaCuerpoACuerpo extends Arma {
     return lado * HALF_PI * (1 - suavizado((progreso - 0.78) / 0.22));
   }
 
+  // Despues de girar la hoja en su sitio, la mano derecha ejecuta un tajo corto:
+  // avanza un poco y barre hacia el costado correspondiente al filo usado.
+  PVector desplazamientoCorteCuchilloActual(int ahora) {
+    PVector desplazamiento = new PVector();
+    if (!animacionActiva(ahora) || tipoAtaque != LINEAL || !corteActual)
+      return desplazamiento;
+
+    float progreso = progresoActual(ahora);
+    if (progreso < 0.20 || progreso >= 0.86) return desplazamiento;
+
+    float recorrido;
+    if (progreso < 0.62)
+      recorrido = suavizado((progreso - 0.20) / 0.42);
+    else
+      recorrido = 1 - suavizado((progreso - 0.62) / 0.24);
+
+    float lado = faseCuchilloActual == 0 ? 1 : -1;
+    desplazamiento.set(4.5 * recorrido, lado * 3.5 * recorrido);
+    return desplazamiento;
+  }
+
 
 
   float avanceActual(Jugador jugador, int ahora) {
@@ -368,22 +389,22 @@ class ArmaCuerpoACuerpo extends Arma {
     return fuerza * fuerza * (3 - 2 * fuerza);
   }
 
-  // Brazo de apoyo corto y recogido; en boxeo lanza el segundo puño.
+  // Brazo izquierdo de apoyo, corto y recogido; en boxeo lanza el segundo punio.
   void mostrarBrazoApoyo(Jugador jugador, color colorManga) {
     int ahora = millis();
     float progreso = progresoActual(ahora);
-    PVector hombro = new PVector(3.5, 5.1);
+    PVector hombro = new PVector(3.5, -5.1);
     PVector codo;
     PVector mano;
 
     if (tipoAtaque == CONO) {
       float pulso = animacionActiva(ahora) ? pulsoPuño(progreso, 0.72, 0.25) : 0;
-      codo = new PVector(7.3 + pulso * 1.5, 7.2 + pulso * 0.5);
-      mano = new PVector(10.0 + pulso * 4.2, 4.0 + pulso * 0.4);
+      codo = new PVector(7.3 + pulso * 1.5, -7.2 - pulso * 0.5);
+      mano = new PVector(10.0 + pulso * 4.2, -4.0 - pulso * 0.4);
     } else {
       float giro = rotacionActual(jugador, ahora) * -0.12;
-      codo = new PVector(7.0, 7.2);
-      mano = new PVector(9.5, 4.5);
+      codo = new PVector(7.0, -7.2);
+      mano = new PVector(9.5, -4.5);
       codo.rotate(giro);
       mano.rotate(giro);
     }
@@ -391,28 +412,30 @@ class ArmaCuerpoACuerpo extends Arma {
     jugador.dibujarBrazoRectangular(hombro, codo, mano, colorManga, true);
   }
 
-  // La mano principal se queda cerca del torso; el antebrazo es corto y el arma va encima.
-  // En "Golpe", este brazo ejecuta el primer jab.
+  // La mano derecha sostiene el cuchillo. Solo acompania el desplazamiento corto del tajo;
+  // el brazo no gira: es la hoja la que cambia de orientacion en la empunadura.
   void mostrarBrazoPrincipal(Jugador jugador, color colorManga) {
     int ahora = millis();
-    PVector hombro = new PVector(3.5, -5.1);
+    PVector hombro = new PVector(3.5, 5.1);
     PVector codo;
     PVector mano;
 
     if (tipoAtaque == CONO) {
       float progreso = progresoActual(ahora);
       float pulso = animacionActiva(ahora) ? pulsoPuño(progreso, 0.27, 0.25) : 0;
-      codo = new PVector(7.3 + pulso * 1.5, -7.2 - pulso * 0.5);
-      mano = new PVector(10.0 + pulso * 4.2, -4.0 - pulso * 0.4);
+      codo = new PVector(7.3 + pulso * 1.5, 7.2 + pulso * 0.5);
+      mano = new PVector(10.0 + pulso * 4.2, 4.0 + pulso * 0.4);
     } else {
       float rotacion = rotacionActual(jugador, ahora);
       float avance = avanceActual(jugador, ahora);
+      PVector desplazamiento = desplazamientoCorteCuchilloActual(ahora);
 
-      // El brazo y la presa se mantienen estables; el cuchillo rota sobre el mango.
       mano = new PVector(jugador.radio + avance, 0);
+      mano.add(desplazamiento);
       mano.rotate(rotacion);
 
-      codo = new PVector(7.7, -1.4);
+      codo = new PVector(7.7, 1.4);
+      codo.add(PVector.mult(desplazamiento, 0.30));
       codo.rotate(rotacion * 0.42);
     }
 
@@ -581,13 +604,18 @@ class ArmaCuerpoACuerpo extends Arma {
       ? rotacionHojaCuchilloActual(ahora) : 0;
     float anguloMundoHoja = anguloMundo + rotacionHoja;
     float centroEmpunadura = tipoAtaque == LINEAL ? 3 : 5;
-    float origenX = (jugador.radio + centroEmpunadura + avance) * escala;
+    PVector desplazamientoCorte = desplazamientoCorteCuchilloActual(ahora);
+    float origenX = (jugador.radio + centroEmpunadura + avance
+      + desplazamientoCorte.x) * escala;
+    float desplazamientoLateral = desplazamientoCorte.y * escala;
     PVector direccionFrontal = PVector.fromAngle(anguloMundo);
+    PVector direccionLateral = PVector.fromAngle(anguloMundo + HALF_PI);
     PVector direccionHoja = PVector.fromAngle(anguloMundoHoja);
     PVector origenMundo = PVector.add(
       centroVisual,
       PVector.mult(direccionFrontal, origenX)
     );
+    origenMundo.add(PVector.mult(direccionLateral, desplazamientoLateral));
 
     // El rastro usa la orientacion efectiva de la hoja, no la direccion del brazo.
     PVector baseMundo = PVector.add(
@@ -607,7 +635,8 @@ class ArmaCuerpoACuerpo extends Arma {
       pushMatrix();
       // Primero se coloca el punto de agarre y despues gira solo el cuchillo sobre el.
       rotate(rotacion);
-      translate(jugador.radio + centroEmpunadura + avance, 0);
+      translate(jugador.radio + centroEmpunadura + avance
+        + desplazamientoCorte.x, desplazamientoCorte.y);
       rotate(rotacionHoja);
       dibujarFormaArma(largo, alfa);
       popMatrix();
