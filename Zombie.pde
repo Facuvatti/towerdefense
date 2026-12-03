@@ -26,7 +26,8 @@ class Zombie extends Entidad {
   int finAturdimientoArmaMs = -1;
   final float FRENO_EMPUJE_ARMA = 0.78;
   final float EMPUJE_ARMA_MAXIMO = 8.5;
-  final int DURACION_REACCION_ARMA_MS = 165;
+  final int DURACION_REACCION_ARMA_MIN_MS = 70;
+  final int DURACION_REACCION_ARMA_MAX_MS = 165;
 
   int inicioSaltoMs = -1, finSaltoMs = -1, duracionSaltoActualMs = TIEMPO_SALTO_BARRERA;
   CaminoZombie camino = new CaminoZombie();
@@ -63,8 +64,15 @@ class Zombie extends Entidad {
     float resistencia = constrain(12.0 / max(1, radio), 0.58, 1.25);
     empujeArma.add(PVector.mult(impulso, resistencia));
     empujeArma.limit(EMPUJE_ARMA_MAXIMO);
+    // Los golpes debiles interrumpen menos tiempo la persecucion que un puñetazo.
+    float intensidadReaccion = constrain((impulso.mag() - 2.4) / (5.7 - 2.4), 0, 1);
+    int duracionReaccion = round(lerp(
+      DURACION_REACCION_ARMA_MIN_MS,
+      DURACION_REACCION_ARMA_MAX_MS,
+      intensidadReaccion
+    ));
     finAturdimientoArmaMs = max(
-      finAturdimientoArmaMs, millis() + DURACION_REACCION_ARMA_MS
+      finAturdimientoArmaMs, millis() + duracionReaccion
     );
   }
 
