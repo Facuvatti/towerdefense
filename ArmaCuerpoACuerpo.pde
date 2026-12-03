@@ -86,6 +86,31 @@ class ArmaCuerpoACuerpo extends Arma {
     }
   }
 
+  // Comprueba el area barrida por el filo lateral completo, no un cono frente al jugador.
+  boolean alcanzaCorteCuchillo(Jugador jugador, Zombie zombie) {
+    float giroHoja = faseCuchilloActual == CUCHILLO_IZQUIERDA_DERECHA
+      ? -HALF_PI : HALF_PI;
+    float anguloHoja = anguloAtaque + giroHoja;
+    PVector ejeFilo = PVector.fromAngle(anguloHoja);
+    PVector ejeBarrido = PVector.fromAngle(anguloHoja + HALF_PI);
+
+    PVector puntoAgarre = PVector.add(
+      jugador.pos,
+      PVector.mult(PVector.fromAngle(anguloAtaque), jugador.radio)
+    );
+    PVector haciaObjetivo = PVector.sub(zombie.pos, puntoAgarre);
+    float posicionEnFilo = haciaObjetivo.dot(ejeFilo);
+    float posicionEnBarrido = haciaObjetivo.dot(ejeBarrido);
+    float margen = zombie.radio + 2.5;
+
+    // La hoja ocupa desde su talon hasta la punta; el barrido recorre 8 unidades.
+    boolean sobreTodoElFilo = posicionEnFilo >= 4.0 - margen
+      && posicionEnFilo <= largoVisual() + 3.0 + margen;
+    boolean dentroDelBarrido = posicionEnBarrido >= -margen
+      && posicionEnBarrido <= 8.0 + margen;
+    return sobreTodoElFilo && dentroDelBarrido;
+  }
+
   boolean alcanzaObjetivo(Jugador jugador, Zombie zombie, PVector direccion) {
     PVector haciaZombie = PVector.sub(zombie.pos, jugador.pos);
     float distancia = haciaZombie.mag();
@@ -94,16 +119,7 @@ class ArmaCuerpoACuerpo extends Arma {
       return distancia <= alcance + zombie.radio;
 
     if (tipoAtaque == LINEAL) {
-      if (corteActual) {
-        // El corte barre el arco frontal; la estocada sigue siendo una linea estrecha.
-        if (distancia > alcance + zombie.radio) return false;
-        float anguloObjetivo = haciaZombie.heading();
-        float diferencia = atan2(
-          sin(anguloObjetivo - anguloAtaque),
-          cos(anguloObjetivo - anguloAtaque)
-        );
-        return abs(diferencia) <= radians(42);
-      }
+      if (corteActual) return alcanzaCorteCuchillo(jugador, zombie);
 
       float proyeccion = haciaZombie.dot(direccion);
       if (proyeccion < -zombie.radio || proyeccion > alcance + zombie.radio) return false;
