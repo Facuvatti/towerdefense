@@ -262,46 +262,92 @@ class Jugador extends Entidad {
     endShape(CLOSE);
   }
 
-  // Brazo articulado con segmentos rectangulares y un guante angular.
-  // No usa lineas con extremos redondeados ni articulaciones circulares.
+  // Segmento anatomico con grosor distinto en hombro y muñeca.
+  void dibujarSegmentoAfinado(PVector desde, PVector hasta,
+                              float grosorInicio, float grosorFin, color tono) {
+    PVector direccion = PVector.sub(hasta, desde);
+    if (direccion.magSq() < 0.001) return;
+    direccion.normalize();
+    PVector lateral = new PVector(-direccion.y, direccion.x);
+
+    PVector inicio = PVector.mult(lateral, grosorInicio * 0.5);
+    PVector fin = PVector.mult(lateral, grosorFin * 0.5);
+    noStroke();
+    fill(tono);
+    beginShape(QUADS);
+    vertex(desde.x + inicio.x, desde.y + inicio.y);
+    vertex(hasta.x + fin.x, hasta.y + fin.y);
+    vertex(hasta.x - fin.x, hasta.y - fin.y);
+    vertex(desde.x - inicio.x, desde.y - inicio.y);
+    endShape(CLOSE);
+  }
+
+  // Mano compacta cerrada alrededor de la empunadura; los dedos quedan sobre el mango.
+  void dibujarManoEmpunando(PVector centro, PVector direccion, boolean guante) {
+    pushMatrix();
+    translate(centro.x, centro.y);
+    rotate(direccion.heading());
+
+    color base = guante ? color(39, 43, 53) : color(197, 148, 118);
+    color sombra = guante ? color(22, 27, 36) : color(133, 91, 73);
+    color luz = guante ? color(102, 105, 106) : color(228, 184, 148);
+
+    noStroke();
+    fill(sombra);
+    rect(-0.1, 0, 5.5, 4.8, 1.1);
+    fill(base);
+    rect(0.1, 0, 4.7, 3.9, 1.0);
+
+    // Dedos cerrados sobre la empunadura.
+    fill(sombra);
+    rect(1.25, -1.25, 2.4, 0.8, 0.35);
+    rect(1.55, -0.42, 2.5, 0.8, 0.35);
+    rect(1.55, 0.42, 2.5, 0.8, 0.35);
+    rect(1.25, 1.25, 2.4, 0.8, 0.35);
+
+    // Pulgar que cierra la presa desde el lado superior.
+    fill(base);
+    rect(-0.8, -1.75, 2.4, 1.45, 0.65);
+    fill(luz);
+    rect(-0.25, -1.1, 1.3, 0.55, 0.25);
+
+    popMatrix();
+  }
+
+  // Brazo articulado y afinado: hombro firme, antebrazo estrecho y mano legible.
   void dibujarBrazoRectangular(PVector hombro, PVector codo, PVector mano,
                                color colorManga, boolean guante) {
     PVector direccionMano = PVector.sub(mano, codo);
     if (direccionMano.magSq() < 0.001) direccionMano.set(1, 0);
     direccionMano.normalize();
+    PVector muneca = PVector.sub(mano, PVector.mult(direccionMano, 1.55));
 
-    // Hombro y brazo superior con mas presencia; antebrazo claramente mas estrecho.
-    dibujarSegmentoRectangular(hombro, codo, 7.0,
-      lerpColor(colorManga, color(0), 0.42));
-    dibujarSegmentoRectangular(hombro, codo, 5.2, colorManga);
+    dibujarSegmentoAfinado(hombro, codo, 6.4, 5.0,
+      lerpColor(colorManga, color(0), 0.40));
+    dibujarSegmentoAfinado(hombro, codo, 5.0, 4.0, colorManga);
 
-    // Codo cuadrado, integrado en el cambio de direccion.
-    PVector direccionSuperior = PVector.sub(codo, hombro);
-    pushMatrix();
-    translate(codo.x, codo.y);
-    rotate(direccionSuperior.heading());
+    // Articulacion redondeada para unir manga y antebrazo sin un codo cuadrado.
     noStroke();
-    fill(lerpColor(colorManga, color(0), 0.34));
-    rect(0, 0, 4.4, 4.4);
-    fill(colorManga);
-    rect(0, 0, 3.3, 3.3);
+    fill(lerpColor(colorManga, color(0), 0.38));
+    ellipse(codo.x, codo.y, 4.8, 4.8);
+    fill(lerpColor(colorManga, color(0), 0.12));
+    ellipse(codo.x, codo.y, 3.2, 3.2);
+
+    // Antebrazo mas fino que el brazo superior y afinado hacia la muñeca.
+    color tonoAntebrazo = guante ? color(75, 61, 54) : color(204, 158, 124);
+    dibujarSegmentoAfinado(codo, muneca, 4.0, 2.9, color(35, 34, 39));
+    dibujarSegmentoAfinado(codo, muneca, 2.9, 2.1, tonoAntebrazo);
+
+    // Puño compacto. La empunadura se dibuja despues y queda entre los dedos.
+    pushMatrix();
+    translate(muneca.x, muneca.y);
+    rotate(direccionMano.heading());
+    noStroke();
+    fill(guante ? color(24, 29, 38) : color(133, 91, 73));
+    rect(-0.5, 0, 2.1, 3.0, 0.65);
     popMatrix();
 
-    // Antebrazo corto y fino, con una muñequera oscura.
-    dibujarSegmentoRectangular(codo, mano, 4.3,
-      color(49, 43, 43));
-    dibujarSegmentoRectangular(codo, mano, 3.0,
-      guante ? color(75, 61, 54) : color(204, 158, 124));
-
-    PVector inicioGuante = PVector.sub(mano, PVector.mult(direccionMano, 2.2));
-    PVector finGuante = PVector.add(mano, PVector.mult(direccionMano, 1.7));
-    dibujarSegmentoRectangular(inicioGuante, finGuante, 4.1,
-      guante ? color(38, 42, 52) : color(207, 164, 132));
-    dibujarSegmentoRectangular(
-      PVector.add(inicioGuante, new PVector(0, -0.45)),
-      PVector.add(finGuante, new PVector(0, -0.45)),
-      0.65, guante ? color(112, 103, 88) : color(238, 199, 164)
-    );
+    dibujarManoEmpunando(mano, direccionMano, guante);
   }
 
   // Silueta organica vista desde arriba: hombros anchos y cintura compacta.
@@ -443,7 +489,7 @@ class Jugador extends Entidad {
       PVector dir = new PVector(entrada("derecha") - entrada("izquierda"), entrada("abajo") - entrada("arriba"));
       if (dir.magSq() > 0) { dir.normalize().mult(0.75); acc.add(dir); }
     }
-    apuntado = PVector.sub(new PVector(mouseX, mouseY), pos);   // vector jugador -> mouse
+    apuntado = PVector.sub(new PVector(mouseLogicoX(), mouseLogicoY()), pos);   // vector jugador -> mouse
     if (apuntado.magSq() == 0) apuntado.set(1, 0);
     angulo = apuntado.heading();
     apuntado.normalize();
