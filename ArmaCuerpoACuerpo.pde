@@ -328,13 +328,43 @@ class ArmaCuerpoACuerpo extends Arma {
     return t * t * (3 - 2 * t);
   }
 
-  // Desplazamiento transversal del cuchillo: el primer corte va de derecha a izquierda,
-  // el segundo invierte el recorrido. La hoja no rota y conserva su posicion horizontal.
+  // Gira la hoja desde la estocada hasta quedar perpendicular al avance.
+  // Cada tajo presenta un lado distinto y suaviza la entrada/salida como un truco de muneca.
+  float rotacionHojaCuchilloActual(int ahora) {
+    if (!animacionActiva(ahora) || tipoAtaque != LINEAL || !corteActual) return 0;
+
+    float progreso = progresoActual(ahora);
+    float lado = faseCuchilloActual == 0 ? 1 : -1;
+
+    if (progreso < 0.18)
+      return lado * HALF_PI * suavizado(progreso / 0.18);
+    if (progreso < 0.78) return lado * HALF_PI;
+    return lado * HALF_PI * (1 - suavizado((progreso - 0.78) / 0.22));
+  }
+
+  // En los cortes, los nudillos siguen al frente y la muneca hace un pequeno latigazo.
+  // En la estocada, la mano gira 90 grados y conserva esa presa mientras clava.
+  float giroMunecaCuchilloActual(int ahora) {
+    if (!animacionActiva(ahora) || tipoAtaque != LINEAL) return 0;
+
+    float progreso = progresoActual(ahora);
+    if (corteActual) {
+      float lado = faseCuchilloActual == 0 ? 1 : -1;
+      return lado * radians(18) * sin(progreso * PI);
+    }
+
+    if (progreso < 0.18)
+      return HALF_PI * suavizado(progreso / 0.18);
+    if (progreso < 0.82) return HALF_PI;
+    return HALF_PI * (1 - suavizado((progreso - 0.82) / 0.18));
+  }
+
+  // Desplazamiento lateral del brazo y del punto de agarre durante los tajos.
   float desplazamientoLateralActual(int ahora) {
     if (!animacionActiva(ahora) || tipoAtaque != LINEAL || !corteActual) return 0;
 
     float progreso = progresoActual(ahora);
-    float ladoInicial = faseCuchilloActual == 0 ? 4.5 : -4.5;
+    float ladoInicial = faseCuchilloActual == 0 ? 6.5 : -6.5;
     float ladoFinal = -ladoInicial;
 
     if (progreso < 0.22)
@@ -418,7 +448,11 @@ class ArmaCuerpoACuerpo extends Arma {
       codo.rotate(rotacion * 0.42);
     }
 
-    jugador.dibujarBrazoRectangular(hombro, codo, mano, colorManga, true);
+    float giroMuneca = tipoAtaque == LINEAL
+      ? giroMunecaCuchilloActual(ahora) : 0;
+    jugador.dibujarBrazoRectangular(
+      hombro, codo, mano, colorManga, true, giroMuneca
+    );
   }
 
   PVector interpolar(PVector a, PVector b, float t) {
@@ -579,25 +613,29 @@ class ArmaCuerpoACuerpo extends Arma {
     float orientacionCuerpo = jugador.anguloCuerpo
       + rotacionCuerpoActual(jugador, ahora);
     float anguloMundo = orientacionCuerpo + rotacion;
+    float rotacionHoja = tipoAtaque == LINEAL
+      ? rotacionHojaCuchilloActual(ahora) : 0;
+    float anguloMundoHoja = anguloMundo + rotacionHoja;
     float centroEmpunadura = tipoAtaque == LINEAL ? 3 : 5;
     float origenX = (jugador.radio + centroEmpunadura + avance) * escala;
     float lateral = desplazamientoLateralActual(ahora) * escala;
     PVector direccionFrontal = PVector.fromAngle(anguloMundo);
     PVector direccionLateral = PVector.fromAngle(anguloMundo + HALF_PI);
+    PVector direccionHoja = PVector.fromAngle(anguloMundoHoja);
     PVector origenMundo = PVector.add(
       centroVisual,
       PVector.mult(direccionFrontal, origenX)
     );
     origenMundo.add(PVector.mult(direccionLateral, lateral));
 
-    // La cinta se toma desde el filo, no desde el mango.
+    // El rastro usa la orientacion efectiva de la hoja, no la direccion del brazo.
     PVector baseMundo = PVector.add(
       origenMundo,
-      PVector.mult(PVector.fromAngle(anguloMundo), 2 * escala)
+      PVector.mult(direccionHoja, 2 * escala)
     );
     PVector puntaMundo = PVector.add(
       origenMundo,
-      PVector.mult(PVector.fromAngle(anguloMundo), largo * escala)
+      PVector.mult(direccionHoja, largo * escala)
     );
 
     if (tipoAtaque != CONO) {
@@ -606,7 +644,7 @@ class ArmaCuerpoACuerpo extends Arma {
 
       float alfa = animando ? 245 - 25 * sin(progreso * PI) : 245;
       pushMatrix();
-      rotate(rotacion);
+      rotate(rotacion + rotacionHoja);
       translate(avance, lateral / escala);
       translate(jugador.radio + centroEmpunadura, 0);
       dibujarFormaArma(largo, alfa);
