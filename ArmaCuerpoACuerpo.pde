@@ -603,8 +603,9 @@ class ArmaCuerpoACuerpo extends Arma {
     float rotacionHoja = tipoAtaque == LINEAL
       ? rotacionHojaCuchilloActual(ahora) : 0;
     float anguloMundoHoja = anguloMundo + rotacionHoja;
-    float centroEmpunadura = tipoAtaque == LINEAL ? 3 : 5;
     PVector desplazamientoCorte = desplazamientoCorteCuchilloActual(ahora);
+    boolean cuchillo = tipoAtaque == LINEAL;
+    float centroEmpunadura = cuchillo ? 0 : 5;
     float origenX = (jugador.radio + centroEmpunadura + avance
       + desplazamientoCorte.x) * escala;
     float desplazamientoLateral = desplazamientoCorte.y * escala;
@@ -617,14 +618,15 @@ class ArmaCuerpoACuerpo extends Arma {
     );
     origenMundo.add(PVector.mult(direccionLateral, desplazamientoLateral));
 
-    // El rastro usa la orientacion efectiva de la hoja, no la direccion del brazo.
+    // El mango del cuchillo pivota desde el centro de la mano derecha.
+    // La espada conserva su punto de origen y su longitud anteriores.
     PVector baseMundo = PVector.add(
       origenMundo,
-      PVector.mult(direccionHoja, 2 * escala)
+      PVector.mult(direccionHoja, (cuchillo ? 5 : 2) * escala)
     );
     PVector puntaMundo = PVector.add(
       origenMundo,
-      PVector.mult(direccionHoja, largo * escala)
+      PVector.mult(direccionHoja, (largo + (cuchillo ? 3 : 0)) * escala)
     );
 
     if (tipoAtaque != CONO) {
@@ -633,11 +635,17 @@ class ArmaCuerpoACuerpo extends Arma {
 
       float alfa = animando ? 245 - 25 * sin(progreso * PI) : 245;
       pushMatrix();
-      // Primero se coloca el punto de agarre y despues gira solo el cuchillo sobre el.
       rotate(rotacion);
-      translate(jugador.radio + centroEmpunadura + avance
-        + desplazamientoCorte.x, desplazamientoCorte.y);
-      rotate(rotacionHoja);
+      if (cuchillo) {
+        // La palma derecha queda en el centro del mango mientras gira la hoja.
+        translate(jugador.radio + avance + desplazamientoCorte.x,
+          desplazamientoCorte.y);
+        rotate(rotacionHoja);
+        translate(3, 0); // el centro del mango coincide con el punto de agarre.
+      } else {
+        translate(jugador.radio + centroEmpunadura + avance, 0);
+        rotate(rotacionHoja);
+      }
       dibujarFormaArma(largo, alfa);
       popMatrix();
     } else {
