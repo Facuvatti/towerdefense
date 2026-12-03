@@ -121,7 +121,7 @@ class Tienda {
   int filaBajoMouse() {
     acomodar();
     for (int i = 0; i < items.size(); i++)
-      if (mouseX > px + 12 && mouseX < px + pw - 12 && mouseY > filaY(i) && mouseY < filaY(i) + alto - 6) return i;
+      if (mouseLogicoX() > px + 12 && mouseLogicoX() < px + pw - 12 && mouseLogicoY() > filaY(i) && mouseLogicoY() < filaY(i) + alto - 6) return i;
     return -1;
   }
 
