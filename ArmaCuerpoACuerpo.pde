@@ -40,6 +40,8 @@ class ArmaCuerpoACuerpo extends Arma {
   int tipoAtaque, duracionAnimacion;
   int inicioAnimacionMs = -1;
   float anguloAtaque = 0;
+  boolean proximoCorte = true;
+  boolean corteActual = false;
   ArrayList<MuestraTrayectoria> trayectoria = new ArrayList<MuestraTrayectoria>();
 
   ArmaCuerpoACuerpo(String nombre, int precio, int dano, int cooldown,
@@ -55,6 +57,12 @@ class ArmaCuerpoACuerpo extends Arma {
   void atacar(Jugador jugador) {
     anguloAtaque = jugador.angulo;
     inicioAnimacionMs = millis();
+    if (tipoAtaque == LINEAL) {
+      corteActual = proximoCorte;
+      proximoCorte = !proximoCorte;
+    } else {
+      corteActual = false;
+    }
     trayectoria.clear();
 
     PVector direccion = jugador.apuntado.copy();
@@ -79,7 +87,17 @@ class ArmaCuerpoACuerpo extends Arma {
       return distancia <= alcance + zombie.radio;
 
     if (tipoAtaque == LINEAL) {
-      // Estocada sin apertura angular: solo importa la distancia a la linea central.
+      if (corteActual) {
+        // El corte barre el arco frontal; la estocada sigue siendo una linea estrecha.
+        if (distancia > alcance + zombie.radio) return false;
+        float anguloObjetivo = haciaZombie.heading();
+        float diferencia = atan2(
+          sin(anguloObjetivo - anguloAtaque),
+          cos(anguloObjetivo - anguloAtaque)
+        );
+        return abs(diferencia) <= radians(42);
+      }
+
       float proyeccion = haciaZombie.dot(direccion);
       if (proyeccion < -zombie.radio || proyeccion > alcance + zombie.radio) return false;
       PVector puntoLinea = PVector.mult(direccion, constrain(proyeccion, 0, alcance));
@@ -102,8 +120,8 @@ class ArmaCuerpoACuerpo extends Arma {
 
     PVector puntoContacto;
 
-    if (tipoAtaque == CIRCULAR) {
-      // En un barrido 360 el contacto es radial y queda justo antes del centro enemigo.
+    if (tipoAtaque == CIRCULAR || (tipoAtaque == LINEAL && corteActual)) {
+      // El barrido y el corte frontal contactan desde el radio del objetivo.
       PVector radial = PVector.sub(zombie.pos, jugador.pos);
       float distancia = radial.mag();
       if (radial.magSq() > 0.0001) direccionHoja = radial.normalize();
@@ -278,7 +296,7 @@ class ArmaCuerpoACuerpo extends Arma {
     float progreso = progresoActual(ahora);
 
     if (tipoAtaque == CIRCULAR) return sin(progreso * TWO_PI) * 0.24;
-    // El cuerpo acompana los dos golpes de boxeo con una rotacion clara de hombros.
+    if (tipoAtaque == LINEAL && corteActual) return sin(progreso * PI) * 0.16;
     if (tipoAtaque == CONO) return sin(progreso * TWO_PI) * 0.28;
     return -sin(progreso * PI) * 0.11;
   }
@@ -289,6 +307,24 @@ class ArmaCuerpoACuerpo extends Arma {
 
     float progreso = progresoActual(ahora);
     if (tipoAtaque == CIRCULAR) return base + progreso * TWO_PI;
+
+    if (tipoAtaque == LINEAL && corteActual) {
+      // Preparacion atras, barrido frontal y retorno: termina alineado con la empunadura.
+      if (progreso < 0.18) {
+        float fase = progreso / 0.18;
+        fase = fase * fase * (3 - 2 * fase);
+        return base - 0.72 * fase;
+      }
+      if (progreso < 0.72) {
+        float fase = (progreso - 0.18) / 0.54;
+        fase = fase * fase * (3 - 2 * fase);
+        return base + lerp(-0.72, 0.72, fase);
+      }
+      float fase = (progreso - 0.72) / 0.28;
+      fase = fase * fase * (3 - 2 * fase);
+      return base + 0.72 * (1 - fase);
+    }
+
     // En el golpe no hay arma separada: el movimiento vive en ambos puños.
     return base;
   }
@@ -297,6 +333,8 @@ class ArmaCuerpoACuerpo extends Arma {
     if (!animacionActiva(ahora) || tipoAtaque != LINEAL) return 0;
 
     float progreso = progresoActual(ahora);
+    if (corteActual) return 2.0 * sin(progreso * PI);
+
     // El alcance de combate pertenece al hitbox, no a un brazo extensible.
     float extension;
     if (progreso < 0.43) {
