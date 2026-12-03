@@ -304,7 +304,6 @@ class ArmaCuerpoACuerpo extends Arma {
     float progreso = progresoActual(ahora);
 
     if (tipoAtaque == CIRCULAR) return progreso * TWO_PI;
-    if (tipoAtaque == LINEAL && corteActual) return sin(progreso * PI) * 0.16;
     if (tipoAtaque == CONO) return sin(progreso * TWO_PI) * 0.28;
     return -sin(progreso * PI) * 0.11;
   }
@@ -342,45 +341,15 @@ class ArmaCuerpoACuerpo extends Arma {
     return lado * HALF_PI * (1 - suavizado((progreso - 0.78) / 0.22));
   }
 
-  // En los cortes, los nudillos siguen al frente y la muneca hace un pequeno latigazo.
-  // En la estocada, la mano gira 90 grados y conserva esa presa mientras clava.
-  float giroMunecaCuchilloActual(int ahora) {
-    if (!animacionActiva(ahora) || tipoAtaque != LINEAL) return 0;
 
-    float progreso = progresoActual(ahora);
-    if (corteActual) {
-      float lado = faseCuchilloActual == 0 ? 1 : -1;
-      return lado * radians(18) * sin(progreso * PI);
-    }
-
-    if (progreso < 0.18)
-      return HALF_PI * suavizado(progreso / 0.18);
-    if (progreso < 0.82) return HALF_PI;
-    return HALF_PI * (1 - suavizado((progreso - 0.82) / 0.18));
-  }
-
-  // Desplazamiento lateral del brazo y del punto de agarre durante los tajos.
-  float desplazamientoLateralActual(int ahora) {
-    if (!animacionActiva(ahora) || tipoAtaque != LINEAL || !corteActual) return 0;
-
-    float progreso = progresoActual(ahora);
-    float ladoInicial = faseCuchilloActual == 0 ? 6.5 : -6.5;
-    float ladoFinal = -ladoInicial;
-
-    if (progreso < 0.22)
-      return lerp(0, ladoInicial, suavizado(progreso / 0.22));
-    if (progreso < 0.68)
-      return lerp(ladoInicial, ladoFinal, suavizado((progreso - 0.22) / 0.46));
-    return lerp(ladoFinal, 0, suavizado((progreso - 0.68) / 0.32));
-  }
 
   float avanceActual(Jugador jugador, int ahora) {
     if (!animacionActiva(ahora) || tipoAtaque != LINEAL) return 0;
 
     float progreso = progresoActual(ahora);
-    if (corteActual) return 1.5 * sin(progreso * PI);
+    if (corteActual) return 0;
 
-    // El alcance de combate pertenece al hitbox, no a un brazo extensible.
+    // La estocada extiende el arma en linea recta; los tajos solo rotan la hoja.
     float extension;
     if (progreso < 0.43) {
       float fase = progreso / 0.43;
@@ -438,21 +407,16 @@ class ArmaCuerpoACuerpo extends Arma {
     } else {
       float rotacion = rotacionActual(jugador, ahora);
       float avance = avanceActual(jugador, ahora);
-      float lateral = desplazamientoLateralActual(ahora);
 
-      // La mano acompana el barrido transversal sin girar la hoja.
-      mano = new PVector(jugador.radio + avance, lateral);
+      // El brazo y la presa se mantienen estables; el cuchillo rota sobre el mango.
+      mano = new PVector(jugador.radio + avance, 0);
       mano.rotate(rotacion);
 
-      codo = new PVector(7.7, -1.4 + lateral * 0.45);
+      codo = new PVector(7.7, -1.4);
       codo.rotate(rotacion * 0.42);
     }
 
-    float giroMuneca = tipoAtaque == LINEAL
-      ? giroMunecaCuchilloActual(ahora) : 0;
-    jugador.dibujarBrazoRectangular(
-      hombro, codo, mano, colorManga, true, giroMuneca
-    );
+    jugador.dibujarBrazoRectangular(hombro, codo, mano, colorManga, true);
   }
 
   PVector interpolar(PVector a, PVector b, float t) {
@@ -618,15 +582,12 @@ class ArmaCuerpoACuerpo extends Arma {
     float anguloMundoHoja = anguloMundo + rotacionHoja;
     float centroEmpunadura = tipoAtaque == LINEAL ? 3 : 5;
     float origenX = (jugador.radio + centroEmpunadura + avance) * escala;
-    float lateral = desplazamientoLateralActual(ahora) * escala;
     PVector direccionFrontal = PVector.fromAngle(anguloMundo);
-    PVector direccionLateral = PVector.fromAngle(anguloMundo + HALF_PI);
     PVector direccionHoja = PVector.fromAngle(anguloMundoHoja);
     PVector origenMundo = PVector.add(
       centroVisual,
       PVector.mult(direccionFrontal, origenX)
     );
-    origenMundo.add(PVector.mult(direccionLateral, lateral));
 
     // El rastro usa la orientacion efectiva de la hoja, no la direccion del brazo.
     PVector baseMundo = PVector.add(
@@ -644,9 +605,10 @@ class ArmaCuerpoACuerpo extends Arma {
 
       float alfa = animando ? 245 - 25 * sin(progreso * PI) : 245;
       pushMatrix();
-      rotate(rotacion + rotacionHoja);
-      translate(avance, lateral / escala);
-      translate(jugador.radio + centroEmpunadura, 0);
+      // Primero se coloca el punto de agarre y despues gira solo el cuchillo sobre el.
+      rotate(rotacion);
+      translate(jugador.radio + centroEmpunadura + avance, 0);
+      rotate(rotacionHoja);
       dibujarFormaArma(largo, alfa);
       popMatrix();
     } else {
