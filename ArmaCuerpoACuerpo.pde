@@ -40,7 +40,8 @@ class ArmaCuerpoACuerpo extends Arma {
   int tipoAtaque, duracionAnimacion;
   int inicioAnimacionMs = -1;
   float anguloAtaque = 0;
-  boolean proximoCorte = true;
+  int faseCuchilloSiguiente = 0; // 0: corte por derecha, 1: corte por izquierda, 2: estocada
+  int faseCuchilloActual = 0;
   boolean corteActual = false;
   ArrayList<MuestraTrayectoria> trayectoria = new ArrayList<MuestraTrayectoria>();
 
@@ -58,8 +59,9 @@ class ArmaCuerpoACuerpo extends Arma {
     anguloAtaque = jugador.angulo;
     inicioAnimacionMs = millis();
     if (tipoAtaque == LINEAL) {
-      corteActual = proximoCorte;
-      proximoCorte = !proximoCorte;
+      faseCuchilloActual = faseCuchilloSiguiente;
+      faseCuchilloSiguiente = (faseCuchilloSiguiente + 1) % 3;
+      corteActual = faseCuchilloActual < 2;
     } else {
       corteActual = false;
     }
@@ -282,6 +284,12 @@ class ArmaCuerpoACuerpo extends Arma {
   }
 
   float desfaseActual(Jugador jugador, int ahora) {
+    // La espada queda unida al cuerpo durante el giro completo; conserva su orientacion inicial relativa.
+    if (animacionActiva(ahora) && tipoAtaque == CIRCULAR) {
+      float diferenciaInicial = anguloAtaque - jugador.anguloCuerpo;
+      return atan2(sin(diferenciaInicial), cos(diferenciaInicial));
+    }
+
     // Fuera de un ataque sigue el cursor; durante el ataque conserva el angulo inicial.
     float objetivo = animacionActiva(ahora) ? anguloAtaque : jugador.angulo;
     float diferencia = objetivo - jugador.anguloCuerpo;
@@ -295,7 +303,7 @@ class ArmaCuerpoACuerpo extends Arma {
     if (!animacionActiva(ahora)) return 0;
     float progreso = progresoActual(ahora);
 
-    if (tipoAtaque == CIRCULAR) return sin(progreso * TWO_PI) * 0.24;
+    if (tipoAtaque == CIRCULAR) return progreso * TWO_PI;
     if (tipoAtaque == LINEAL && corteActual) return sin(progreso * PI) * 0.16;
     if (tipoAtaque == CONO) return sin(progreso * TWO_PI) * 0.28;
     return -sin(progreso * PI) * 0.11;
@@ -306,34 +314,42 @@ class ArmaCuerpoACuerpo extends Arma {
     if (!animacionActiva(ahora)) return base;
 
     float progreso = progresoActual(ahora);
-    if (tipoAtaque == CIRCULAR) return base + progreso * TWO_PI;
+    // El cuerpo y el arma de la espada giran como una sola pieza.
+    if (tipoAtaque == CIRCULAR) return base;
 
-    if (tipoAtaque == LINEAL && corteActual) {
-      // Preparacion atras, barrido frontal y retorno: termina alineado con la empunadura.
-      if (progreso < 0.18) {
-        float fase = progreso / 0.18;
-        fase = fase * fase * (3 - 2 * fase);
-        return base - 0.72 * fase;
-      }
-      if (progreso < 0.72) {
-        float fase = (progreso - 0.18) / 0.54;
-        fase = fase * fase * (3 - 2 * fase);
-        return base + lerp(-0.72, 0.72, fase);
-      }
-      float fase = (progreso - 0.72) / 0.28;
-      fase = fase * fase * (3 - 2 * fase);
-      return base + 0.72 * (1 - fase);
-    }
+    // Los dos cortes del cuchillo mantienen la hoja horizontal: el barrido es lateral.
+    if (tipoAtaque == LINEAL && corteActual) return base;
 
     // En el golpe no hay arma separada: el movimiento vive en ambos puños.
     return base;
+  }
+
+  float suavizado(float t) {
+    t = constrain(t, 0, 1);
+    return t * t * (3 - 2 * t);
+  }
+
+  // Desplazamiento transversal del cuchillo: el primer corte va de derecha a izquierda,
+  // el segundo invierte el recorrido. La hoja no rota y conserva su posicion horizontal.
+  float desplazamientoLateralActual(int ahora) {
+    if (!animacionActiva(ahora) || tipoAtaque != LINEAL || !corteActual) return 0;
+
+    float progreso = progresoActual(ahora);
+    float ladoInicial = faseCuchilloActual == 0 ? 4.5 : -4.5;
+    float ladoFinal = -ladoInicial;
+
+    if (progreso < 0.22)
+      return lerp(0, ladoInicial, suavizado(progreso / 0.22));
+    if (progreso < 0.68)
+      return lerp(ladoInicial, ladoFinal, suavizado((progreso - 0.22) / 0.46));
+    return lerp(ladoFinal, 0, suavizado((progreso - 0.68) / 0.32));
   }
 
   float avanceActual(Jugador jugador, int ahora) {
     if (!animacionActiva(ahora) || tipoAtaque != LINEAL) return 0;
 
     float progreso = progresoActual(ahora);
-    if (corteActual) return 2.0 * sin(progreso * PI);
+    if (corteActual) return 1.5 * sin(progreso * PI);
 
     // El alcance de combate pertenece al hitbox, no a un brazo extensible.
     float extension;
@@ -393,12 +409,13 @@ class ArmaCuerpoACuerpo extends Arma {
     } else {
       float rotacion = rotacionActual(jugador, ahora);
       float avance = avanceActual(jugador, ahora);
+      float lateral = desplazamientoLateralActual(ahora);
 
-      // La mano queda en el centro del mango, no en el extremo de la hoja.
-      mano = new PVector(jugador.radio + avance, 0);
+      // La mano acompana el barrido transversal sin girar la hoja.
+      mano = new PVector(jugador.radio + avance, lateral);
       mano.rotate(rotacion);
 
-      codo = new PVector(7.7, -1.4);
+      codo = new PVector(7.7, -1.4 + lateral * 0.45);
       codo.rotate(rotacion * 0.42);
     }
 
@@ -484,16 +501,16 @@ class ArmaCuerpoACuerpo extends Arma {
       if (intensidad < 0.006) continue;
 
       PVector baseAnterior = aCoordenadasLocales(
-        anterior.base, centroVisual, escalaActual, jugador.angulo
+        anterior.base, centroVisual, escalaActual, orientacionActual
       );
       PVector puntaAnterior = aCoordenadasLocales(
-        anterior.punta, centroVisual, escalaActual, jugador.angulo
+        anterior.punta, centroVisual, escalaActual, orientacionActual
       );
       PVector baseActual = aCoordenadasLocales(
-        actual.base, centroVisual, escalaActual, jugador.angulo
+        actual.base, centroVisual, escalaActual, orientacionActual
       );
       PVector puntaActual = aCoordenadasLocales(
-        actual.punta, centroVisual, escalaActual, jugador.angulo
+        actual.punta, centroVisual, escalaActual, orientacionActual
       );
 
       for (int banda = 0; banda < BANDAS_TRAZADO; banda++) {
@@ -529,10 +546,10 @@ class ArmaCuerpoACuerpo extends Arma {
       if (intensidad < 0.015) continue;
 
       PVector puntaAnterior = aCoordenadasLocales(
-        anterior.punta, centroVisual, escalaActual, jugador.angulo
+        anterior.punta, centroVisual, escalaActual, orientacionActual
       );
       PVector puntaActual = aCoordenadasLocales(
-        actual.punta, centroVisual, escalaActual, jugador.angulo
+        actual.punta, centroVisual, escalaActual, orientacionActual
       );
 
       stroke(c, 58 * intensidad);
@@ -565,10 +582,14 @@ class ArmaCuerpoACuerpo extends Arma {
     float anguloMundo = orientacionCuerpo + rotacion;
     float centroEmpunadura = tipoAtaque == LINEAL ? 3 : 5;
     float origenX = (jugador.radio + centroEmpunadura + avance) * escala;
+    float lateral = desplazamientoLateralActual(ahora) * escala;
+    PVector direccionFrontal = PVector.fromAngle(anguloMundo);
+    PVector direccionLateral = PVector.fromAngle(anguloMundo + HALF_PI);
     PVector origenMundo = PVector.add(
       centroVisual,
-      PVector.mult(PVector.fromAngle(anguloMundo), origenX)
+      PVector.mult(direccionFrontal, origenX)
     );
+    origenMundo.add(PVector.mult(direccionLateral, lateral));
 
     // La cinta se toma desde el filo, no desde el mango.
     PVector baseMundo = PVector.add(
@@ -587,7 +608,7 @@ class ArmaCuerpoACuerpo extends Arma {
       float alfa = animando ? 245 - 25 * sin(progreso * PI) : 245;
       pushMatrix();
       rotate(rotacion);
-      translate(avance, 0);
+      translate(avance, lateral / escala);
       translate(jugador.radio + centroEmpunadura, 0);
       dibujarFormaArma(largo, alfa);
       popMatrix();
