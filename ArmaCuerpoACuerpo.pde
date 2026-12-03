@@ -141,7 +141,7 @@ class ArmaCuerpoACuerpo extends Arma {
     }
 
     // Impulsos en pixeles por frame, aplicados por separado de la velocidad de IA.
-    float fuerza = tipoAtaque == CIRCULAR ? 7.2
+    float fuerza = tipoAtaque == CIRCULAR ? 2.4
       : (tipoAtaque == LINEAL ? 6.2 : 5.7);
     PVector impulso = PVector.mult(direccionEmpuje, fuerza);
     return new ImpactoArma(puntoContacto, impulso, dano, nombre);
@@ -155,19 +155,59 @@ class ArmaCuerpoACuerpo extends Arma {
   }
 
   float largoVisual() {
-    if (tipoAtaque == LINEAL) return 25;
+    if (tipoAtaque == LINEAL) return 15;
     if (tipoAtaque == CIRCULAR) return 36;
     return 31;
   }
 
-  // Dibuja la silueta de la hoja; el ataque CONO usa puños y no dibuja un arma.
+  // El cuchillo tiene empunadura y hoja cortas; la espada conserva una hoja larga.
   void dibujarFormaArma(float largo, float alfa) {
     if (tipoAtaque == CONO) return;
+    boolean cuchillo = tipoAtaque == LINEAL;
     pushStyle();
     strokeCap(ROUND);
     strokeJoin(ROUND);
 
-    // Mango oscuro con una franja de cuero y remate metalico.
+    if (cuchillo) {
+      // Mango compacto, pensado para una hoja corta.
+      stroke(65, 43, 29, alfa);
+      strokeWeight(4.5);
+      line(-7, 0, 0, 0);
+      stroke(165, 122, 73, alfa);
+      strokeWeight(1.25);
+      line(-5.8, -0.8, -1.4, -0.8);
+      stroke(205, 175, 120, alfa);
+      line(-5.8, 0.8, -1.4, 0.8);
+      noStroke();
+      fill(100, 78, 54, alfa);
+      ellipse(-7, 0, 4, 4);
+
+      // Guarda minima y hoja corta de punta aguda, no una espada reducida.
+      stroke(88, 72, 52, alfa);
+      strokeWeight(2.4);
+      line(-0.5, -2.8, 1.2, 2.8);
+      stroke(195, 175, 132, alfa * 0.7);
+      strokeWeight(0.8);
+      line(0, -2.0, 0.9, 2.0);
+
+      noStroke();
+      fill(lerpColor(c, color(245, 248, 250), 0.68), alfa);
+      beginShape();
+      vertex(1.5, -1.8);
+      vertex(largo - 4.5, -1.25);
+      vertex(largo, 0);
+      vertex(largo - 4.5, 1.65);
+      vertex(1.5, 1.8);
+      endShape(CLOSE);
+
+      stroke(255, alfa * 0.72);
+      strokeWeight(0.7);
+      line(2, -1.1, largo - 4.5, -0.85);
+      stroke(90, 105, 112, alfa * 0.5);
+      strokeWeight(0.6);
+      line(2, 1.1, largo - 4.5, 0.85);
+    } else {
+      // Empunadura larga y guarda completa de la espada.
       stroke(65, 43, 29, alfa);
       strokeWeight(6);
       line(-10, 0, 0, 0);
@@ -182,16 +222,14 @@ class ArmaCuerpoACuerpo extends Arma {
       fill(100, 78, 54, alfa);
       ellipse(-10, 0, 6, 6);
 
-      // Guarda corta y visible para que se lea como un arma empunada.
       stroke(88, 72, 52, alfa);
-      strokeWeight(tipoAtaque == LINEAL ? 3 : 3.8);
+      strokeWeight(3.8);
       line(-1, -5.2, 1.5, 5.2);
       stroke(195, 175, 132, alfa * 0.75);
       strokeWeight(1);
       line(-0.2, -4.2, 1.1, 4.2);
 
-      // Hoja estilizada: cuerpo estrecho, filos y nervio central.
-      float ancho = tipoAtaque == LINEAL ? 2.8 : 3.4;
+      float ancho = 3.4;
       noStroke();
       fill(lerpColor(c, color(245, 248, 250), 0.62), alfa);
       beginShape();
@@ -211,6 +249,7 @@ class ArmaCuerpoACuerpo extends Arma {
       stroke(115, 125, 125, alfa * 0.6);
       strokeWeight(0.8);
       line(3, ancho * 0.55, largo - 6, ancho * 0.42);
+    }
 
     popStyle();
   }
@@ -486,7 +525,8 @@ class ArmaCuerpoACuerpo extends Arma {
     float orientacionCuerpo = jugador.anguloCuerpo
       + rotacionCuerpoActual(jugador, ahora);
     float anguloMundo = orientacionCuerpo + rotacion;
-    float origenX = (jugador.radio + 5 + avance) * escala;
+    float centroEmpunadura = tipoAtaque == LINEAL ? 3.5 : 5;
+    float origenX = (jugador.radio + centroEmpunadura + avance) * escala;
     PVector origenMundo = PVector.add(
       centroVisual,
       PVector.mult(PVector.fromAngle(anguloMundo), origenX)
@@ -510,7 +550,7 @@ class ArmaCuerpoACuerpo extends Arma {
       pushMatrix();
       rotate(rotacion);
       translate(avance, 0);
-      translate(jugador.radio + 5, 0);
+      translate(jugador.radio + centroEmpunadura, 0);
       dibujarFormaArma(largo, alfa);
       popMatrix();
     } else {
