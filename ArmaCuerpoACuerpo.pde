@@ -32,6 +32,9 @@ class ArmaCuerpoACuerpo extends Arma {
   static final int CONO = 0;
   static final int CIRCULAR = 1;
   static final int LINEAL = 2;
+  static final int CUCHILLO_IZQUIERDA_DERECHA = 0;
+  static final int CUCHILLO_DERECHA_IZQUIERDA = 1;
+  static final int CUCHILLO_ESTOCADA = 2;
   static final float DISTANCIA_MUESTRA = 1.6;
   static final int VIDA_TRAZADO_MS = 190;
   static final int BANDAS_TRAZADO = 6;
@@ -40,8 +43,8 @@ class ArmaCuerpoACuerpo extends Arma {
   int tipoAtaque, duracionAnimacion;
   int inicioAnimacionMs = -1;
   float anguloAtaque = 0;
-  int faseCuchilloSiguiente = 0; // 0: corte por derecha, 1: corte por izquierda, 2: estocada
-  int faseCuchilloActual = 0;
+  int faseCuchilloSiguiente = CUCHILLO_IZQUIERDA_DERECHA;
+  int faseCuchilloActual = CUCHILLO_IZQUIERDA_DERECHA;
   boolean corteActual = false;
   ArrayList<MuestraTrayectoria> trayectoria = new ArrayList<MuestraTrayectoria>();
 
@@ -60,8 +63,10 @@ class ArmaCuerpoACuerpo extends Arma {
     inicioAnimacionMs = millis();
     if (tipoAtaque == LINEAL) {
       faseCuchilloActual = faseCuchilloSiguiente;
-      faseCuchilloSiguiente = (faseCuchilloSiguiente + 1) % 3;
-      corteActual = faseCuchilloActual < 2;
+      faseCuchilloSiguiente++;
+      if (faseCuchilloSiguiente > CUCHILLO_ESTOCADA)
+        faseCuchilloSiguiente = CUCHILLO_IZQUIERDA_DERECHA;
+      corteActual = faseCuchilloActual != CUCHILLO_ESTOCADA;
     } else {
       corteActual = false;
     }
@@ -333,7 +338,7 @@ class ArmaCuerpoACuerpo extends Arma {
     if (!animacionActiva(ahora) || tipoAtaque != LINEAL || !corteActual) return 0;
 
     float progreso = progresoActual(ahora);
-    float lado = faseCuchilloActual == 0 ? 1 : -1;
+    float lado = faseCuchilloActual == CUCHILLO_IZQUIERDA_DERECHA ? 1 : -1;
 
     if (progreso < 0.18)
       return lado * HALF_PI * suavizado(progreso / 0.18);
@@ -352,8 +357,12 @@ class ArmaCuerpoACuerpo extends Arma {
     float progreso = progresoActual(ahora);
     if (progreso < 0.18 || progreso >= 0.88) return desplazamiento;
 
-    float ladoInicial = faseCuchilloActual == 0 ? -5.0 : 5.0;
-    float ladoFinal = -ladoInicial;
+    // En coordenadas locales del personaje, Y negativo es su izquierda
+    // e Y positivo es su derecha: el primer tajo cruza izquierda -> derecha.
+    float ladoInicial = faseCuchilloActual == CUCHILLO_IZQUIERDA_DERECHA
+      ? -5.0 : 5.0;
+    float ladoFinal = faseCuchilloActual == CUCHILLO_IZQUIERDA_DERECHA
+      ? 5.0 : -5.0;
 
     if (progreso < 0.27) {
       float preparacion = suavizado((progreso - 0.18) / 0.09);
