@@ -346,38 +346,27 @@ class ArmaCuerpoACuerpo extends Arma {
     return lado * HALF_PI * (1 - suavizado((progreso - 0.88) / 0.12));
   }
 
-  // Despues de girar en el sitio, el cuchillo parte desde el lado opuesto al destino:
-  // corte 1 va de izquierda a derecha; corte 2 va de derecha a izquierda.
-  // La hoja avanza ligeramente mientras cruza, y despues vuelve al punto de agarre.
+  // Una vez orientada la hoja, el mango se traslada perpendicularmente a su eje.
+  // Asi el filo lateral completo atraviesa el objetivo: primer corte izquierda -> derecha,
+  // segundo derecha -> izquierda. El retorno es suave y no empuja el cuchillo hacia su punta.
   PVector desplazamientoCorteCuchilloActual(int ahora) {
     PVector desplazamiento = new PVector();
     if (!animacionActiva(ahora) || tipoAtaque != LINEAL || !corteActual)
       return desplazamiento;
 
     float progreso = progresoActual(ahora);
-    if (progreso < 0.18 || progreso >= 0.88) return desplazamiento;
+    if (progreso < 0.20 || progreso >= 0.88) return desplazamiento;
 
-    // En coordenadas locales del personaje, Y negativo es su izquierda
-    // e Y positivo es su derecha: el primer tajo cruza izquierda -> derecha.
-    float ladoInicial = faseCuchilloActual == CUCHILLO_IZQUIERDA_DERECHA
-      ? 5.0 : -5.0;
-    float ladoFinal = faseCuchilloActual == CUCHILLO_IZQUIERDA_DERECHA
-      ? -5.0 : 5.0;
+    float recorrido = constrain((progreso - 0.20) / 0.68, 0, 1);
+    float suavidadRecorrido = sin(PI * suavizado(recorrido));
+    float distanciaCorte = 8.0 * suavidadRecorrido;
 
-    if (progreso < 0.27) {
-      float preparacion = suavizado((progreso - 0.18) / 0.09);
-      desplazamiento.y = ladoInicial * preparacion;
-    } else if (progreso < 0.64) {
-      float barrido = suavizado((progreso - 0.27) / 0.37);
-      desplazamiento.x = 4.5 * barrido;
-      desplazamiento.y = lerp(ladoInicial, ladoFinal, barrido);
-    } else {
-      float recuperacion = suavizado((progreso - 0.64) / 0.24);
-      desplazamiento.x = 4.5 * (1 - recuperacion);
-      desplazamiento.y = ladoFinal * (1 - recuperacion);
-    }
-
-    return desplazamiento;
+    // El desplazamiento se calcula a 90 grados de la hoja ya girada.
+    // Al invertir la orientacion de la hoja tambien se invierte el sentido del barrido.
+    float anguloHojaLocal = rotacionHojaCuchilloActual(ahora);
+    PVector direccionDeCorte = PVector.fromAngle(anguloHojaLocal + HALF_PI);
+    direccionDeCorte.mult(distanciaCorte);
+    return direccionDeCorte;
   }
 
 
