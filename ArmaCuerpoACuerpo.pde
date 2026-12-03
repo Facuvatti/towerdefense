@@ -32,8 +32,8 @@ class ArmaCuerpoACuerpo extends Arma {
   static final int CONO = 0;
   static final int CIRCULAR = 1;
   static final int LINEAL = 2;
-  static final float DISTANCIA_MUESTRA = 3.5;
-  static final int VIDA_TRAZADO_MS = 155;
+  static final float DISTANCIA_MUESTRA = 1.6;
+  static final int VIDA_TRAZADO_MS = 190;
   static final int BANDAS_TRAZADO = 6;
 
   float alcance, apertura;
@@ -327,8 +327,8 @@ class ArmaCuerpoACuerpo extends Arma {
     return t * t * (3 - 2 * t);
   }
 
-  // Gira la hoja desde la estocada hasta quedar perpendicular al avance.
-  // Cada tajo presenta un lado distinto y suaviza la entrada/salida como un truco de muneca.
+  // Primero se orienta el cuchillo de costado y se mantiene horizontal durante el tajo.
+  // El primer filo apunta a la derecha; el segundo, a la izquierda.
   float rotacionHojaCuchilloActual(int ahora) {
     if (!animacionActiva(ahora) || tipoAtaque != LINEAL || !corteActual) return 0;
 
@@ -337,28 +337,37 @@ class ArmaCuerpoACuerpo extends Arma {
 
     if (progreso < 0.18)
       return lado * HALF_PI * suavizado(progreso / 0.18);
-    if (progreso < 0.78) return lado * HALF_PI;
-    return lado * HALF_PI * (1 - suavizado((progreso - 0.78) / 0.22));
+    if (progreso < 0.88) return lado * HALF_PI;
+    return lado * HALF_PI * (1 - suavizado((progreso - 0.88) / 0.12));
   }
 
-  // Despues de girar la hoja en su sitio, la mano derecha ejecuta un tajo corto:
-  // avanza un poco y barre hacia el costado correspondiente al filo usado.
+  // Despues de girar en el sitio, el cuchillo parte desde el lado opuesto al destino:
+  // corte 1 va de izquierda a derecha; corte 2 va de derecha a izquierda.
+  // La hoja avanza ligeramente mientras cruza, y despues vuelve al punto de agarre.
   PVector desplazamientoCorteCuchilloActual(int ahora) {
     PVector desplazamiento = new PVector();
     if (!animacionActiva(ahora) || tipoAtaque != LINEAL || !corteActual)
       return desplazamiento;
 
     float progreso = progresoActual(ahora);
-    if (progreso < 0.20 || progreso >= 0.86) return desplazamiento;
+    if (progreso < 0.18 || progreso >= 0.88) return desplazamiento;
 
-    float recorrido;
-    if (progreso < 0.62)
-      recorrido = suavizado((progreso - 0.20) / 0.42);
-    else
-      recorrido = 1 - suavizado((progreso - 0.62) / 0.24);
+    float ladoInicial = faseCuchilloActual == 0 ? -5.0 : 5.0;
+    float ladoFinal = -ladoInicial;
 
-    float lado = faseCuchilloActual == 0 ? 1 : -1;
-    desplazamiento.set(4.5 * recorrido, lado * 3.5 * recorrido);
+    if (progreso < 0.27) {
+      float preparacion = suavizado((progreso - 0.18) / 0.09);
+      desplazamiento.y = ladoInicial * preparacion;
+    } else if (progreso < 0.64) {
+      float barrido = suavizado((progreso - 0.27) / 0.37);
+      desplazamiento.x = 4.5 * barrido;
+      desplazamiento.y = lerp(ladoInicial, ladoFinal, barrido);
+    } else {
+      float recuperacion = suavizado((progreso - 0.64) / 0.24);
+      desplazamiento.x = 4.5 * (1 - recuperacion);
+      desplazamiento.y = ladoFinal * (1 - recuperacion);
+    }
+
     return desplazamiento;
   }
 
