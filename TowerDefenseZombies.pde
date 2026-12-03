@@ -2,6 +2,16 @@
 // Main: estados, bucle, colisiones globales, HUD y menu.
 final int MENU = 0, JUEGO = 1, PAUSA = 2, FIN = 3, TIENDA = 4, IDENTIDAD = 5, SELECCION = 6, EDITOR = 7, RANKING_PERSONAL = 8, RANKING_GENERAL = 9;
 int CENTRO_Y;   // centro vertical del mapa, calculado segun la resolucion
+// Zoom unico de renderizado: el mundo y la interfaz comparten este factor.
+final float ESCALA_GLOBAL = 1.20;
+
+// Convierte las coordenadas fisicas del cursor al espacio logico previo al zoom.
+float mouseLogicoX() {
+  return width / 2.0 + (mouseX - width / 2.0) / ESCALA_GLOBAL;
+}
+float mouseLogicoY() {
+  return height / 2.0 + (mouseY - height / 2.0) / ESCALA_GLOBAL;
+}
 int estado = MENU;
 Jugador jugador;
 ArrayList<Zombie> zombies = new ArrayList<Zombie>();
@@ -75,6 +85,33 @@ void nuevaPartida() {
 
 void draw() {
   background(0);
+
+  // Un solo zoom para escenas, entidades, menus y ventanas modales.
+  pushMatrix();
+  translate(width / 2.0, height / 2.0);
+  scale(ESCALA_GLOBAL);
+  translate(-width / 2.0, -height / 2.0);
+  dibujarFrameEscalado();
+  popMatrix();
+
+  // El HUD se dibuja despues para agrandarse desde los bordes sin quedar recortado.
+  if (estado == JUEGO || estado == PAUSA || estado == TIENDA || estado == FIN)
+    dibujarHUD();
+
+  // Las ventanas modales conservan su orden: siempre se dibujan sobre el HUD.
+  if (estado == PAUSA || estado == TIENDA || estado == FIN) {
+    pushMatrix();
+    translate(width / 2.0, height / 2.0);
+    scale(ESCALA_GLOBAL);
+    translate(-width / 2.0, -height / 2.0);
+    if (estado == PAUSA) overlay("PAUSA", "P para continuar");
+    if (estado == TIENDA) tienda.mostrar();
+    if (estado == FIN) overlay("GAME OVER", "Oleada " + oleada + "   Puntaje " + puntaje + "\nENTER para reiniciar");
+    popMatrix();
+  }
+}
+
+void dibujarFrameEscalado() {
   if (estado == MENU) { dibujarMenu(); return; }
   if (estado == RANKING_PERSONAL) { dibujarRanking(false); return; }
   if (estado == RANKING_GENERAL) { dibujarRanking(true); return; }
@@ -83,9 +120,6 @@ void draw() {
   if (estado == EDITOR) { dibujarEditor(); return; }
   if (estado == JUEGO) actualizarJuego();
   dibujarJuego();
-  if (estado == PAUSA) overlay("PAUSA", "P para continuar");
-  if (estado == TIENDA) tienda.mostrar();
-  if (estado == FIN) overlay("GAME OVER", "Oleada " + oleada + "   Puntaje " + puntaje + "\nENTER para reiniciar");
 }
 
 void actualizarJuego() {
@@ -228,7 +262,6 @@ void dibujarJuego() {
     indicadorTorre();
   }
   popMatrix();
-  dibujarHUD();
 }
 
 void mostrarAnimacionTorreta(float x, float y, String error) {
@@ -243,8 +276,8 @@ void previsualizarTorre() {
   boolean seguirCursor = mostrarAlcanceTorreta;
   if (!animando && !seguirCursor) return;
 
-  float x = seguirCursor ? mouseX : vistaTorreX;
-  float y = seguirCursor ? mouseY : vistaTorreY;
+  float x = seguirCursor ? mouseLogicoX() : vistaTorreX;
+  float y = seguirCursor ? mouseLogicoY() : vistaTorreY;
   String err = animando && !seguirCursor ? motivoVistaTorre : motivoTorreta(x, y);
   boolean ok = animando && !seguirCursor ? vistaTorreValida : err == null;
 
@@ -297,6 +330,11 @@ void indicadorTorre() {
 }
 
 void dibujarHUD() {
+  // Barra superior: crece desde el borde superior y mantiene el centro horizontal.
+  pushMatrix();
+  translate(width / 2.0, 0);
+  scale(ESCALA_GLOBAL);
+  translate(-width / 2.0, 0);
   rectMode(CORNER); noStroke(); fill(0, 150); rect(0, 0, width, 46);
   // Indicadores agrupados y centrados.
   float[] anchos = {150, 150, 105, 115, 85, 95, 150};
@@ -339,9 +377,23 @@ void dibujarHUD() {
           width/2, height*0.3, 22, color(255), CENTER);
   }
 
-  if (estado == JUEGO || estado == PAUSA) dibujarPanelControles();
+  popMatrix();
 
-  // Importe gastado que asciende y se desvanece sobre el punto de compra.
+  // Panel inferior: mismo factor, anclado al borde inferior.
+  if (estado == JUEGO || estado == PAUSA) {
+    pushMatrix();
+    translate(width / 2.0, height);
+    scale(ESCALA_GLOBAL);
+    translate(-width / 2.0, -height);
+    dibujarPanelControles();
+    popMatrix();
+  }
+
+  // El aviso del gasto pertenece al mundo, no a la barra superior.
+  pushMatrix();
+  translate(width / 2.0, height / 2.0);
+  scale(ESCALA_GLOBAL);
+  translate(-width / 2.0, -height / 2.0);
   if (gastoT > 0) {
     float avance = 1 - gastoT / 48.0;
     int alfa = round(255 * gastoT / 48.0);
@@ -349,13 +401,15 @@ void dibujarHUD() {
           color(255, 238, 150, alfa), CENTER);
     gastoT--;
   }
+  popMatrix();
+
   if (dineroFlashT > 0) dineroFlashT--;
   rectMode(CENTER);
 }
 
 void dibujarPanelControles() {
   float alto = 116;
-  float ancho = min(width - 24, 1360);
+  float ancho = min((width - 24) / ESCALA_GLOBAL, 1360);
   float centroY = height - alto/2 - 8;
   float tam = constrain(width / 92.0, 12, 16);
   rectMode(CENTER);
@@ -411,21 +465,21 @@ void dibujarMenu() {
   texto("ZOMBIES",width/2,zombieY-p,74,color(220,60,60),CENTER);
   texto("Facundo Vattino & Santiago Villarroel",width/2,autoresY,14,color(190),CENTER);
 
-  boolean hJ=abs(mouseX-width/2)<130 && abs(mouseY-jugarY)<25;
+  boolean hJ=abs(mouseLogicoX()-width/2)<130 && abs(mouseLogicoY()-jugarY)<25;
   rectMode(CENTER); fill(hJ?color(90,190,80):color(50,120,55)); stroke(20); strokeWeight(3);
   rect(width/2,jugarY,260,50); noStroke(); texto("JUGAR",width/2,jugarY,24,color(255),CENTER);
 
-  boolean hE=abs(mouseX-width/2)<145 && abs(mouseY-editorY)<23;
+  boolean hE=abs(mouseLogicoX()-width/2)<145 && abs(mouseLogicoY()-editorY)<23;
   fill(hE?color(190,130,55):color(115,85,42)); stroke(20);
   rect(width/2,editorY,290,44); noStroke();
   texto("CREAR ARMAS / ZOMBIS",width/2,editorY,16,color(255),CENTER);
 
-  boolean hP=abs(mouseX-personalX)<rankingW/2 && abs(mouseY-rankingY)<22;
+  boolean hP=abs(mouseLogicoX()-personalX)<rankingW/2 && abs(mouseLogicoY()-rankingY)<22;
   fill(hP?color(80,125,85):color(45,85,55)); stroke(20);
   rect(personalX,rankingY,rankingW,42); noStroke();
   texto("RANKING PERSONAL",personalX,rankingY,14,color(255),CENTER);
 
-  boolean hG=abs(mouseX-generalX)<rankingW/2 && abs(mouseY-rankingY)<22;
+  boolean hG=abs(mouseLogicoX()-generalX)<rankingW/2 && abs(mouseLogicoY()-rankingY)<22;
   fill(hG?color(80,125,85):color(45,85,55)); stroke(20);
   rect(generalX,rankingY,rankingW,42); noStroke();
   texto("RANKING GENERAL",generalX,rankingY,14,color(255),CENTER);
@@ -594,42 +648,42 @@ void mousePressed() {
     float jugarY=height*0.47, editorY=height*0.58, rankingY=height*0.69;
     float rankingW=min(250, (width-64)/2.0);
     float personalX=width/2-rankingW/2-9, generalX=width/2+rankingW/2+9;
-    if(remapIdx<0 && abs(mouseX-width/2)<130 && abs(mouseY-jugarY)<25) {
+    if(remapIdx<0 && abs(mouseLogicoX()-width/2)<130 && abs(mouseLogicoY()-jugarY)<25) {
       entradaJugador=baseDatos.jugadorActual; rankingPersonalPendiente=false; estado=IDENTIDAD;
-    } else if(abs(mouseX-width/2)<145 && abs(mouseY-editorY)<23) {
+    } else if(abs(mouseLogicoX()-width/2)<145 && abs(mouseLogicoY()-editorY)<23) {
       tipoCreacion="ARMA"; abrirEditor();
-    } else if(remapIdx<0 && abs(mouseX-personalX)<rankingW/2 && abs(mouseY-rankingY)<22) {
+    } else if(remapIdx<0 && abs(mouseLogicoX()-personalX)<rankingW/2 && abs(mouseLogicoY()-rankingY)<22) {
       abrirRankingPersonal();
-    } else if(remapIdx<0 && abs(mouseX-generalX)<rankingW/2 && abs(mouseY-rankingY)<22) {
+    } else if(remapIdx<0 && abs(mouseLogicoX()-generalX)<rankingW/2 && abs(mouseLogicoY()-rankingY)<22) {
       abrirRankingGeneral();
     }
     return;
   }
   if(estado==EDITOR) {
-    if(mouseX>=EDITOR_X && mouseX<=EDITOR_X+EDITOR_W && mouseY>=EDITOR_Y && mouseY<=EDITOR_Y+EDITOR_H) {
-      trazoActualEditor=new ArrayList<PVector>(); trazoActualEditor.add(new PVector(mouseX,mouseY)); trazosEditor.add(trazoActualEditor);
-    } else if(mouseX>=38 && mouseX<=237 && mouseY>=205 && mouseY<=205+27*atributosCreacion.length) {
-      int idx=constrain(floor((mouseY-205)/27),0,atributosCreacion.length-1);
+    if(mouseLogicoX()>=EDITOR_X && mouseLogicoX()<=EDITOR_X+EDITOR_W && mouseLogicoY()>=EDITOR_Y && mouseLogicoY()<=EDITOR_Y+EDITOR_H) {
+      trazoActualEditor=new ArrayList<PVector>(); trazoActualEditor.add(new PVector(mouseLogicoX(),mouseLogicoY())); trazosEditor.add(trazoActualEditor);
+    } else if(mouseLogicoX()>=38 && mouseLogicoX()<=237 && mouseLogicoY()>=205 && mouseLogicoY()<=205+27*atributosCreacion.length) {
+      int idx=constrain(floor((mouseLogicoY()-205)/27),0,atributosCreacion.length-1);
       atributoSeleccionado=idx;
-      if(mouseX>=185) modificarAtributo(idx,mouseButton==RIGHT?-1:1);
+      if(mouseLogicoX()>=185) modificarAtributo(idx,mouseButton==RIGHT?-1:1);
     }
     return;
   }
   if(estado==TIENDA) { if(mouseButton==LEFT) { tienda.click(); baseDatos.guardarPartida(false); } return; }
   if(estado==JUEGO && !modoBarrera && mouseButton==RIGHT) {
-    String error = motivoTorreta(mouseX, mouseY);
-    mostrarAnimacionTorreta(mouseX, mouseY, error);
+    String error = motivoTorreta(mouseLogicoX(), mouseLogicoY());
+    mostrarAnimacionTorreta(mouseLogicoX(), mouseLogicoY(), error);
     if(error == null) {
-      monedas-=COSTO_TORRE; torres.add(new Torre(mouseX,mouseY));
-      registrarGasto(COSTO_TORRE, mouseX, mouseY);
+      monedas-=COSTO_TORRE; torres.add(new Torre(mouseLogicoX(),mouseLogicoY()));
+      registrarGasto(COSTO_TORRE, mouseLogicoX(), mouseLogicoY());
     }
   }
 }
 void mouseDragged() {
-  if(estado==EDITOR && trazoActualEditor!=null && mouseX>=EDITOR_X && mouseX<=EDITOR_X+EDITOR_W &&
-      mouseY>=EDITOR_Y && mouseY<=EDITOR_Y+EDITOR_H) {
-    if(dist(mouseX,mouseY,trazoActualEditor.get(trazoActualEditor.size()-1).x,
-      trazoActualEditor.get(trazoActualEditor.size()-1).y)>2) trazoActualEditor.add(new PVector(mouseX,mouseY));
+  if(estado==EDITOR && trazoActualEditor!=null && mouseLogicoX()>=EDITOR_X && mouseLogicoX()<=EDITOR_X+EDITOR_W &&
+      mouseLogicoY()>=EDITOR_Y && mouseLogicoY()<=EDITOR_Y+EDITOR_H) {
+    if(dist(mouseLogicoX(),mouseLogicoY(),trazoActualEditor.get(trazoActualEditor.size()-1).x,
+      trazoActualEditor.get(trazoActualEditor.size()-1).y)>2) trazoActualEditor.add(new PVector(mouseLogicoX(),mouseLogicoY()));
   }
 }
 void mouseReleased() { if(estado==EDITOR) trazoActualEditor=null; ultimaColumnaBarrera=-1; ultimaFilaBarrera=-1; }
