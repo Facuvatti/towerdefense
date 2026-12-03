@@ -313,7 +313,6 @@ class ArmaCuerpoACuerpo extends Arma {
     float base = desfaseActual(jugador, ahora);
     if (!animacionActiva(ahora)) return base;
 
-    float progreso = progresoActual(ahora);
     // El cuerpo y el arma de la espada giran como una sola pieza.
     if (tipoAtaque == CIRCULAR) return base;
 
