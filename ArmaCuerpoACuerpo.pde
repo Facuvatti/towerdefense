@@ -155,7 +155,7 @@ class ArmaCuerpoACuerpo extends Arma {
   }
 
   float largoVisual() {
-    if (tipoAtaque == LINEAL) return 15;
+    if (tipoAtaque == LINEAL) return 12;
     if (tipoAtaque == CIRCULAR) return 36;
     return 31;
   }
@@ -172,40 +172,40 @@ class ArmaCuerpoACuerpo extends Arma {
       // Mango compacto, pensado para una hoja corta.
       stroke(65, 43, 29, alfa);
       strokeWeight(4.5);
-      line(-7, 0, 0, 0);
+      line(-6, 0, 0, 0);
       stroke(165, 122, 73, alfa);
       strokeWeight(1.25);
-      line(-5.8, -0.8, -1.4, -0.8);
+      line(-4.8, -0.8, -1.2, -0.8);
       stroke(205, 175, 120, alfa);
-      line(-5.8, 0.8, -1.4, 0.8);
+      line(-4.8, 0.8, -1.2, 0.8);
       noStroke();
       fill(100, 78, 54, alfa);
-      ellipse(-7, 0, 4, 4);
+      ellipse(-6, 0, 3.6, 3.6);
 
       // Guarda minima y hoja corta de punta aguda, no una espada reducida.
       stroke(88, 72, 52, alfa);
       strokeWeight(2.4);
-      line(-0.5, -2.8, 1.2, 2.8);
+      line(-0.4, -2.4, 0.9, 2.4);
       stroke(195, 175, 132, alfa * 0.7);
       strokeWeight(0.8);
-      line(0, -2.0, 0.9, 2.0);
+      line(0, -1.8, 0.7, 1.8);
 
       noStroke();
       fill(lerpColor(c, color(245, 248, 250), 0.68), alfa);
       beginShape();
-      vertex(1.5, -1.8);
-      vertex(largo - 4.5, -1.25);
+      vertex(1.2, -1.6);
+      vertex(largo - 3.5, -1.1);
       vertex(largo, 0);
-      vertex(largo - 4.5, 1.65);
-      vertex(1.5, 1.8);
+      vertex(largo - 3.5, 1.45);
+      vertex(1.2, 1.6);
       endShape(CLOSE);
 
       stroke(255, alfa * 0.72);
       strokeWeight(0.7);
-      line(2, -1.1, largo - 4.5, -0.85);
+      line(1.7, -1.0, largo - 3.5, -0.75);
       stroke(90, 105, 112, alfa * 0.5);
       strokeWeight(0.6);
-      line(2, 1.1, largo - 4.5, 0.85);
+      line(1.7, 1.0, largo - 3.5, 0.75);
     } else {
       // Empunadura larga y guarda completa de la espada.
       stroke(65, 43, 29, alfa);
@@ -525,7 +525,7 @@ class ArmaCuerpoACuerpo extends Arma {
     float orientacionCuerpo = jugador.anguloCuerpo
       + rotacionCuerpoActual(jugador, ahora);
     float anguloMundo = orientacionCuerpo + rotacion;
-    float centroEmpunadura = tipoAtaque == LINEAL ? 3.5 : 5;
+    float centroEmpunadura = tipoAtaque == LINEAL ? 3 : 5;
     float origenX = (jugador.radio + centroEmpunadura + avance) * escala;
     PVector origenMundo = PVector.add(
       centroVisual,
