@@ -123,8 +123,8 @@ void construirBarrera() {
     ultimaColumnaBarrera = -1; ultimaFilaBarrera = -1;
     return;
   }
-  int columna = floor(mouseX / (float) CELDA);
-  int fila = floor(mouseY / (float) CELDA);
+  int columna = floor(mouseLogicoX() / (float) CELDA);
+  int fila = floor(mouseLogicoY() / (float) CELDA);
   if (columna == ultimaColumnaBarrera && fila == ultimaFilaBarrera) return;
   ultimaColumnaBarrera = columna; ultimaFilaBarrera = fila;
   if (hayBarreraEnCelda(columna, fila)) { avisar("Bloque ocupado"); return; }
@@ -245,8 +245,8 @@ void dibujarGrillaBarrera() {
 }
 
 void previsualizarBarrera() {
-  int columna = floor(mouseX / (float) CELDA);
-  int fila = floor(mouseY / (float) CELDA);
+  int columna = floor(mouseLogicoX() / (float) CELDA);
+  int fila = floor(mouseLogicoY() / (float) CELDA);
   boolean ocupada = hayBarreraEnCelda(columna, fila);
   String err = ocupada ? "Bloque ocupado" : (madera < CELDA ? "Sin madera" : motivoInvalido(columna, fila));
   boolean ok = err == null;
@@ -264,8 +264,8 @@ void previsualizarBarrera() {
   String info = "BLOQUE " + CELDA + "x" + CELDA + "  |  COSTO " + CELDA
     + " MADERA  |  DISPONIBLE " + round(madera) + " / " + round(MADERA_MAXIMA);
   texto(info, width/2, 62, 13, color(245), CENTER);
-  if (avisoBarreraT > 0) texto(avisoBarrera, mouseX, mouseY - 20, 12, color(255, 145, 130), CENTER);
-  else if (!ok) texto(err, mouseX, mouseY - 20, 12, color(255, 145, 130), CENTER);
+  if (avisoBarreraT > 0) texto(avisoBarrera, mouseLogicoX(), mouseLogicoY() - 20, 12, color(255, 145, 130), CENTER);
+  else if (!ok) texto(err, mouseLogicoX(), mouseLogicoY() - 20, 12, color(255, 145, 130), CENTER);
 }
 
 void astillas(PVector p) {
