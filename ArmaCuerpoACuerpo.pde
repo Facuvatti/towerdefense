@@ -338,7 +338,7 @@ class ArmaCuerpoACuerpo extends Arma {
     if (!animacionActiva(ahora) || tipoAtaque != LINEAL || !corteActual) return 0;
 
     float progreso = progresoActual(ahora);
-    float lado = faseCuchilloActual == CUCHILLO_IZQUIERDA_DERECHA ? 1 : -1;
+    float lado = faseCuchilloActual == CUCHILLO_IZQUIERDA_DERECHA ? -1 : 1;
 
     if (progreso < 0.18)
       return lado * HALF_PI * suavizado(progreso / 0.18);
@@ -360,9 +360,9 @@ class ArmaCuerpoACuerpo extends Arma {
     // En coordenadas locales del personaje, Y negativo es su izquierda
     // e Y positivo es su derecha: el primer tajo cruza izquierda -> derecha.
     float ladoInicial = faseCuchilloActual == CUCHILLO_IZQUIERDA_DERECHA
-      ? -5.0 : 5.0;
-    float ladoFinal = faseCuchilloActual == CUCHILLO_IZQUIERDA_DERECHA
       ? 5.0 : -5.0;
+    float ladoFinal = faseCuchilloActual == CUCHILLO_IZQUIERDA_DERECHA
+      ? -5.0 : 5.0;
 
     if (progreso < 0.27) {
       float preparacion = suavizado((progreso - 0.18) / 0.09);
