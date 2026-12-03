@@ -314,19 +314,12 @@ class Jugador extends Entidad {
     popMatrix();
   }
 
-  // Llamada normal: la mano sigue la orientacion del antebrazo.
+  // Brazo articulado y afinado: hombro firme, antebrazo estrecho y mano legible.
   void dibujarBrazoRectangular(PVector hombro, PVector codo, PVector mano,
                                color colorManga, boolean guante) {
-    dibujarBrazoRectangular(hombro, codo, mano, colorManga, guante, 0);
-  }
-
-  // Variante con giro independiente de muneca para cambiar la presa del cuchillo.
-  void dibujarBrazoRectangular(PVector hombro, PVector codo, PVector mano,
-                               color colorManga, boolean guante, float giroMuneca) {
     PVector direccionMano = PVector.sub(mano, codo);
     if (direccionMano.magSq() < 0.001) direccionMano.set(1, 0);
     direccionMano.normalize();
-    float orientacionMano = direccionMano.heading() + giroMuneca;
     PVector muneca = PVector.sub(mano, PVector.mult(direccionMano, 1.55));
 
     dibujarSegmentoAfinado(hombro, codo, 6.4, 5.0,
@@ -345,16 +338,16 @@ class Jugador extends Entidad {
     dibujarSegmentoAfinado(codo, muneca, 4.0, 2.9, color(35, 34, 39));
     dibujarSegmentoAfinado(codo, muneca, 2.9, 2.1, tonoAntebrazo);
 
-    // Muneca y mano se orientan aparte del eje del antebrazo.
+    // Puño compacto. La empunadura se dibuja despues y queda entre los dedos.
     pushMatrix();
     translate(muneca.x, muneca.y);
-    rotate(orientacionMano);
+    rotate(direccionMano.heading());
     noStroke();
     fill(guante ? color(24, 29, 38) : color(133, 91, 73));
     rect(-0.5, 0, 2.1, 3.0, 0.65);
     popMatrix();
 
-    dibujarManoEmpunando(mano, PVector.fromAngle(orientacionMano), guante);
+    dibujarManoEmpunando(mano, direccionMano, guante);
   }
 
   // Silueta organica vista desde arriba: hombros anchos y cintura compacta.
